@@ -1,0 +1,29 @@
+# secrets and env files
+.env
+.env.*
+*.env
+forge.env
+!.env.example
+
+# Forge local tunnel / cache
+.forge/
+
+# dependencies
+node_modules/
+
+# logs and OS
+*.log
+.DS_Store
+Thumbs.db
+
+# credentials / keys
+*.pem
+*.key
+*.p12
+id_rsa*
+id_ed25519*
+
+# editor
+.idea/
+.vscode/
+*.swp

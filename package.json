@@ -1,0 +1,11 @@
+{
+  "name": "leashguard-codegeist",
+  "version": "2.0.37-next.1",
+  "description": "Leashguard Codegeist 2026 placeholder Forge app (Rovo agent and actions).",
+  "main": "index.js",
+  "license": "MIT",
+  "private": true,
+  "dependencies": {
+    "@forge/api": "^8.5.0-next.3"
+  }
+}
