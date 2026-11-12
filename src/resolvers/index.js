@@ -4,7 +4,7 @@ import { ACTOR_TYPE } from "../policy/constants.js";
 import { normalizePolicy } from "../policy/defaults.js";
 import { loadPolicy, savePolicy, readLog, loadPending } from "../storage/store.js";
 import { appendPolicyAudit, loadPolicyAudit } from "../storage/audit.js";
-import { resolvePendingRequest } from "../actions/apply-held.js";
+import { resolvePendingRequest, withdrawPendingRequest } from "../actions/apply-held.js";
 
 // @forge/resolver is CommonJS (exports.default = Resolver). A default ESM import
 // of that package, especially when package.json has "type": "module", can leave
@@ -46,6 +46,7 @@ resolver.define("getIssuePanelData", async (req) => {
     loadPending(issueKey),
     loadPolicy(projectKey),
   ]);
+  const viewer = humanActor(req);
   return {
     ok: true,
     issueKey,
@@ -53,6 +54,7 @@ resolver.define("getIssuePanelData", async (req) => {
     freeze: Boolean(policy.freeze),
     entries,
     pending: pending.filter((item) => item.status === "pending"),
+    viewerAccountId: viewer.id,
   };
 });
 
@@ -77,6 +79,27 @@ resolver.define("resolvePending", async (req) => {
       isProjectAdmin: admin.isAdmin,
     });
     return result;
+  } catch (error) {
+    return { ok: false, error: error.message };
+  }
+});
+
+resolver.define("withdrawPending", async (req) => {
+  const { issueKey, projectKey } = extensionIssue(req);
+  const actor = humanActor(req);
+  if (!actor.id) return { ok: false, error: "Sign in to withdraw a change." };
+  const pendingId = req.payload?.pendingId;
+  const pendingList = await loadPending(issueKey);
+  const pending = pendingList.find((item) => item.id === pendingId);
+  if (!pending) return { ok: false, error: "That approval request was not found." };
+  const resolvedProjectKey = projectKey || pending.projectKey;
+  try {
+    return await withdrawPendingRequest({
+      pending,
+      issueKey,
+      projectKey: resolvedProjectKey,
+      actor,
+    });
   } catch (error) {
     return { ok: false, error: error.message };
   }

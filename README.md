@@ -9,7 +9,7 @@ This is a Codegeist 2026 Forge app (Apps for Software Teams, Best Agents bonus).
 - **Leashguard Agent** triages and updates Jira issues using only guarded actions.
 - **Guarded writes** (`guarded-transition`, `guarded-assign`, `guarded-edit-fields`, `guarded-comment`) call `policy.evaluate()` before any Jira change.
 - **Reusable actions** other agents can call: `check-policy` (dry run), `request-approval`, `get-decision-log`.
-- **Issue panel** named Leashguard shows that issue's decision log and pending approvals, with Approve and Reject. Open it from the **Apps** grid icon in the top-right of an issue you can edit (not the + or ••• menus). Only a human can resolve a hold. Approve applies the held change. Approve and Reject work only for the configured approver, or for a project admin who is not that request's context principal; a self-approval attempt is blocked and logged.
+- **Issue panel** named Leashguard shows that issue's decision log and pending approvals. Open it from the **View app actions** button under the issue title (not a top-right Apps grid, and not the + or ••• menus). Only a human can resolve a hold. Approve applies the held change. Approve and Reject work only for the configured approver, or for a project admin who is not that request's context principal; a self-approval attempt is blocked and logged. The requester (the held request's context principal) cannot Approve or Reject their own request; they can only **Withdraw** it. Withdraw is logged as `withdrawn` and never applies the change.
 - **Project settings** page named Leashguard lets a project admin edit the policy, flip **Freeze agent writes**, set an approver accountId, and see a policy-change log. Daily caps use UTC days.
 
 Default rules (all configurable per project):

@@ -19,6 +19,7 @@ const verdictAppearance = {
   allow: "success",
   "needs-approval": "moved",
   block: "removed",
+  withdrawn: "default",
 };
 
 const App = () => {
@@ -58,6 +59,25 @@ const App = () => {
             ? "The change was approved and applied."
             : "The change was rejected and was not applied."
         );
+        await load();
+      }
+    } catch (err) {
+      setError(err.message || String(err));
+    } finally {
+      setBusyId("");
+    }
+  };
+
+  const withdraw = async (pendingId) => {
+    setBusyId(pendingId);
+    setNotice("");
+    setError("");
+    try {
+      const result = await invoke("withdrawPending", { pendingId });
+      if (!result?.ok) {
+        setError(result?.error || "The request could not be withdrawn.");
+      } else {
+        setNotice("The request was withdrawn. The change was not applied.");
         await load();
       }
     } catch (err) {
@@ -126,22 +146,32 @@ const App = () => {
                     {item.decision?.rule ? ` — ${item.decision.rule}` : ""}
                   </Text>
                   <Text>{item.decision?.reason || "Held for approval."}</Text>
-                  <ButtonGroup>
+                  {item.actorId && item.actorId === data.viewerAccountId ? (
                     <Button
-                      appearance="primary"
+                      appearance="default"
                       isDisabled={Boolean(busyId)}
-                      onClick={() => resolve(item.id, true)}
+                      onClick={() => withdraw(item.id)}
                     >
-                      {busyId === item.id ? "Working…" : "Approve"}
+                      {busyId === item.id ? "Working…" : "Withdraw"}
                     </Button>
-                    <Button
-                      appearance="danger"
-                      isDisabled={Boolean(busyId)}
-                      onClick={() => resolve(item.id, false)}
-                    >
-                      Reject
-                    </Button>
-                  </ButtonGroup>
+                  ) : (
+                    <ButtonGroup>
+                      <Button
+                        appearance="primary"
+                        isDisabled={Boolean(busyId)}
+                        onClick={() => resolve(item.id, true)}
+                      >
+                        {busyId === item.id ? "Working…" : "Approve"}
+                      </Button>
+                      <Button
+                        appearance="danger"
+                        isDisabled={Boolean(busyId)}
+                        onClick={() => resolve(item.id, false)}
+                      >
+                        Reject
+                      </Button>
+                    </ButtonGroup>
+                  )}
                 </Stack>
               </Box>
             ))}

@@ -1,6 +1,6 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { authorizePendingResolution, APPROVAL_DENY } from "../src/policy/approval.js";
+import { authorizePendingResolution, authorizePendingWithdrawal, APPROVAL_DENY } from "../src/policy/approval.js";
 import { RULE } from "../src/policy/constants.js";
 
 const APPROVER = "approver-aaa";
@@ -93,6 +93,44 @@ describe("authorizePendingResolution", () => {
       actorId: "",
       isProjectAdmin: true,
       approverAccountId: APPROVER,
+      requestPrincipalId: PRINCIPAL,
+    });
+    assert.equal(result.allowed, false);
+    assert.equal(result.reason, APPROVAL_DENY.UNAUTHORIZED);
+  });
+});
+
+describe("authorizePendingWithdrawal", () => {
+  it("allows the request principal to withdraw", () => {
+    const result = authorizePendingWithdrawal({
+      actorId: PRINCIPAL,
+      requestPrincipalId: PRINCIPAL,
+    });
+    assert.equal(result.allowed, true);
+    assert.equal(result.reason, "requester");
+  });
+
+  it("does not allow the configured approver to withdraw someone else's request", () => {
+    const result = authorizePendingWithdrawal({
+      actorId: APPROVER,
+      requestPrincipalId: PRINCIPAL,
+    });
+    assert.equal(result.allowed, false);
+    assert.equal(result.reason, APPROVAL_DENY.UNAUTHORIZED);
+  });
+
+  it("does not allow a project admin who is not the requester to withdraw", () => {
+    const result = authorizePendingWithdrawal({
+      actorId: ADMIN,
+      requestPrincipalId: PRINCIPAL,
+    });
+    assert.equal(result.allowed, false);
+    assert.equal(result.reason, APPROVAL_DENY.UNAUTHORIZED);
+  });
+
+  it("blocks a missing actor id", () => {
+    const result = authorizePendingWithdrawal({
+      actorId: "",
       requestPrincipalId: PRINCIPAL,
     });
     assert.equal(result.allowed, false);

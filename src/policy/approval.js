@@ -6,9 +6,12 @@
  *   the held request's context principal
  * - a project admin who is not that held request's context principal
  *
- * A principal who tries to resolve their own request is always blocked,
- * even if they are the configured approver or a project admin. Callers
- * must log that attempt as a blocked self-approval.
+ * A principal who tries to Approve or Reject their own request is always
+ * blocked, even if they are the configured approver or a project admin.
+ * Callers must log that attempt as a blocked self-approval.
+ *
+ * The principal may WITHDRAW their own pending request. That is the only
+ * action they can take on it. Withdraw never applies the held change.
  */
 export const APPROVAL_DENY = Object.freeze({
   SELF: "self-approval",
@@ -56,5 +59,33 @@ export function authorizePendingResolution({
     reason: APPROVAL_DENY.UNAUTHORIZED,
     rule: "approval-unauthorized",
     message: "Only the configured approver, or a project admin who is not the request's principal, can approve or reject this change.",
+  };
+}
+
+/**
+ * Only the held request's context principal may withdraw it.
+ */
+export function authorizePendingWithdrawal({ actorId, requestPrincipalId }) {
+  const actor = String(actorId || "").trim();
+  const principal = String(requestPrincipalId || "").trim();
+
+  if (!actor) {
+    return {
+      allowed: false,
+      reason: APPROVAL_DENY.UNAUTHORIZED,
+      rule: "approval-unauthorized",
+      message: "Sign in to withdraw a change.",
+    };
+  }
+
+  if (principal && actor === principal) {
+    return { allowed: true, reason: "requester" };
+  }
+
+  return {
+    allowed: false,
+    reason: APPROVAL_DENY.UNAUTHORIZED,
+    rule: "approval-unauthorized",
+    message: "Only the requester can withdraw this held request.",
   };
 }

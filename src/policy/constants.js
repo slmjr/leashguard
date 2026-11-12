@@ -1,11 +1,13 @@
 /**
  * Shared constants for the Leashguard policy engine.
- * Verdict names match SPEC.md §5 ("allow", "needs-approval", "block").
+ * Verdict names match SPEC.md §5 ("allow", "needs-approval", "block"),
+ * plus "withdrawn" for a requester cancelling their own held request.
  */
 export const VERDICT = Object.freeze({
   ALLOW: "allow",
   HOLD: "needs-approval",
   BLOCK: "block",
+  WITHDRAWN: "withdrawn",
 });
 
 export const RULE = Object.freeze({
@@ -17,6 +19,7 @@ export const RULE = Object.freeze({
   UNSAFE_CLOSE: "unsafe-close",
   DEFAULT: "default",
   SELF_APPROVAL: "self-approval",
+  WITHDRAW: "withdraw",
 });
 
 export const CHANGE_TYPE = Object.freeze({

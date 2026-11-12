@@ -1,4 +1,4 @@
-export { authorizePendingResolution, APPROVAL_DENY } from "./approval.js";
+export { authorizePendingResolution, authorizePendingWithdrawal, APPROVAL_DENY } from "./approval.js";
 export { evaluate } from "./evaluate.js";
 export { normalizePolicy } from "./defaults.js";
 export { buildLogEntry, appendAndCap, filterLog } from "./log.js";

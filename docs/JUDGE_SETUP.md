@@ -22,15 +22,15 @@ If the agent is not enabled, it will not appear in the selector. This step needs
 
 ## 3. Open the UI (optional but recommended)
 
-- **Issue panel:** on an issue you can edit, open the **Apps** button (the grid icon in the top-right of the issue view) and choose **Leashguard**. This is not the **+** quick-add menu and it is not the **•••** more-actions menu (Log work, Clone, and similar). Official Forge docs also mention the issue-panel title in a panel menu; on current Jira issue views the reliable entry is the Apps grid. After you add it once, the panel appears above Activity. It shows the decision log and any pending approvals, with Approve and Reject.
+- **Issue panel:** on an issue you can edit, open the **View app actions** button under the issue title and choose **Leashguard**. This is not a top-right Apps grid, not the **+** quick-add menu, and not the **•••** more-actions menu (Log work, Clone, and similar). After you add it once, the panel appears above Activity. It shows the decision log and any pending approvals.
 - **Project settings:** Project settings → Apps → **Leashguard**. Project admins can edit the policy and turn on **Freeze agent writes**. Set **Approver accountId** if you want request-approval to mention someone.
 
-Approve and Reject work only for the approver accountId set in settings, or for a project admin who is not that held request's context principal. A self-approval attempt is blocked and written to the decision log.
+Approve and Reject work only for the approver accountId set in settings, or for a project admin who is not that held request's context principal. A self-approval attempt is blocked and written to the decision log. The requester can only **Withdraw** their own pending request; withdraw is logged as `withdrawn` and never applies the change.
 
 ## 4. A short path to see it work
 
 1. Ask Leashguard Agent to add a comment on a normal-priority issue. It should be allowed and appear in the issue panel as `allow`.
-2. Ask it to close or reassign an issue labelled `prod`, or one with priority Highest (except a comment). It should be held. Approve or reject it in the issue panel, using an account that is not the one that asked the agent to make the change.
+2. Ask it to close or reassign an issue labelled `prod`, or one with priority Highest (except a comment). It should be held. In the issue panel, the requester sees **Withdraw** (not Approve/Reject). Approving as that same account is blocked and logged. Withdraw removes the request without applying the change. Approve or Reject using an account that is not the one that asked the agent to make the change.
 3. Turn **Freeze agent writes** on in project settings, then ask the agent to comment again. The write should be blocked, and the log should show the freeze rule.
 
 ## 5. Notes
