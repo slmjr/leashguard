@@ -16,6 +16,7 @@ export const RULE = Object.freeze({
   BULK: "bulk-guard",
   UNSAFE_CLOSE: "unsafe-close",
   DEFAULT: "default",
+  SELF_APPROVAL: "self-approval",
 });
 
 export const CHANGE_TYPE = Object.freeze({

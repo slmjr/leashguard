@@ -272,7 +272,7 @@ modules:
         function: issuePanelResolver
       render: native
       title: Leashguard
-      icon: https://developer.atlassian.com/platform/forge/images/icons/issue-panel-icon.svg
+      icon: resource:icons;issue-panel-icon.svg
   jira:projectSettingsPage:
     - key: leashguard-settings
       resource: settings-page
@@ -297,3 +297,5 @@ resources:
     path: src/frontend/issue-panel.jsx
   - key: settings-page
     path: src/frontend/settings-page.jsx
+  - key: icons
+    path: src/assets

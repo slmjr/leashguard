@@ -12,8 +12,7 @@
     "@forge/react": "^12.5.0",
     "@forge/resolver": "^2.0.2"
   },
-  "type": "module",
   "scripts": {
-    "test": "node --test __tests__/*.test.js"
+    "test": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test __tests__/*.test.js"
   }
 }

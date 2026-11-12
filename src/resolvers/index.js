@@ -1,10 +1,27 @@
-import Resolver from "@forge/resolver";
+import ResolverModule from "@forge/resolver";
 import api, { route } from "@forge/api";
 import { ACTOR_TYPE } from "../policy/constants.js";
 import { normalizePolicy } from "../policy/defaults.js";
 import { loadPolicy, savePolicy, readLog, loadPending } from "../storage/store.js";
 import { appendPolicyAudit, loadPolicyAudit } from "../storage/audit.js";
 import { resolvePendingRequest } from "../actions/apply-held.js";
+
+// @forge/resolver is CommonJS (exports.default = Resolver). A default ESM import
+// of that package, especially when package.json has "type": "module", can leave
+// webpack passing the module namespace to `new`, which throws
+// "resolver_out_namespaceObject is not a constructor". Unwrap defensively.
+const Resolver =
+  typeof ResolverModule === "function"
+    ? ResolverModule
+    : typeof ResolverModule?.default === "function"
+      ? ResolverModule.default
+      : typeof ResolverModule?.Resolver === "function"
+        ? ResolverModule.Resolver
+        : null;
+
+if (typeof Resolver !== "function") {
+  throw new Error("Leashguard could not load the Forge Resolver constructor.");
+}
 
 const resolver = new Resolver();
 
@@ -48,13 +65,16 @@ resolver.define("resolvePending", async (req) => {
   const pendingList = await loadPending(issueKey);
   const pending = pendingList.find((item) => item.id === pendingId);
   if (!pending) return { ok: false, error: "That approval request was not found." };
+  const resolvedProjectKey = projectKey || pending.projectKey;
   try {
+    const admin = await canAdministerProject(resolvedProjectKey);
     const result = await resolvePendingRequest({
       pending,
       issueKey,
-      projectKey: projectKey || pending.projectKey,
+      projectKey: resolvedProjectKey,
       actor,
       approved,
+      isProjectAdmin: admin.isAdmin,
     });
     return result;
   } catch (error) {
@@ -65,20 +85,33 @@ resolver.define("resolvePending", async (req) => {
 resolver.define("getSettingsData", async (req) => {
   const { projectKey } = extensionIssue(req);
   if (!projectKey) return { ok: false, error: "No project is in context." };
-  const [policy, audit, isAdmin] = await Promise.all([
+  const [policy, audit, admin] = await Promise.all([
     loadPolicy(projectKey),
     loadPolicyAudit(projectKey, 20),
     canAdministerProject(projectKey),
   ]);
-  return { ok: true, projectKey, policy, audit, isAdmin };
+  return {
+    ok: true,
+    projectKey,
+    policy,
+    audit,
+    isAdmin: admin.isAdmin,
+    adminCheckError: admin.error || "",
+  };
 });
 
 resolver.define("saveSettings", async (req) => {
   const { projectKey } = extensionIssue(req);
   const actor = humanActor(req);
   if (!projectKey) return { ok: false, error: "No project is in context." };
-  if (!(await canAdministerProject(projectKey))) {
-    return { ok: false, error: "Only a project admin can change the Leashguard policy." };
+  const admin = await canAdministerProject(projectKey);
+  if (!admin.isAdmin) {
+    return {
+      ok: false,
+      error: admin.error
+        ? `Only a project admin can change the Leashguard policy. ${admin.error}`
+        : "Only a project admin can change the Leashguard policy.",
+    };
   }
   const current = await loadPolicy(projectKey);
   const next = normalizePolicy({ ...current, ...(req.payload?.policy || {}) });
@@ -95,15 +128,32 @@ resolver.define("saveSettings", async (req) => {
 });
 
 async function canAdministerProject(projectKey) {
+  if (!projectKey) {
+    return { isAdmin: false, error: "No project key is in context." };
+  }
   try {
+    const permissions = "ADMINISTER,ADMINISTER_PROJECTS";
     const response = await api.asUser().requestJira(
-      route`/rest/api/3/mypermissions?permissions=ADMINISTER_PROJECTS&projectKey=${projectKey}`,
+      route`/rest/api/3/mypermissions?permissions=${permissions}&projectKey=${projectKey}`,
       { headers: { Accept: "application/json" } }
     );
+    if (!response.ok) {
+      return {
+        isAdmin: false,
+        error: `Could not verify project admin permission (${response.status}).`,
+      };
+    }
     const body = await response.json();
-    return Boolean(body?.permissions?.ADMINISTER_PROJECTS?.havePermission);
-  } catch {
-    return false;
+    const perms = body?.permissions || {};
+    const isAdmin = Boolean(
+      perms.ADMINISTER?.havePermission || perms.ADMINISTER_PROJECTS?.havePermission
+    );
+    return { isAdmin, error: "" };
+  } catch (error) {
+    return {
+      isAdmin: false,
+      error: `Could not verify project admin permission: ${error.message || error}`,
+    };
   }
 }
 

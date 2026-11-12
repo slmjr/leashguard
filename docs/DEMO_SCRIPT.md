@@ -4,7 +4,7 @@ Aim for about 3 minutes, under 5. English. No music unless it is royalty-free. S
 
 1. **The problem (about 15 seconds).** On a Jira board: teams want agents to triage and update issues, but nobody wants an agent bulk-closing tickets or changing a `prod` incident at the wrong time. Leashguard is the leash.
 
-2. **Low-risk triage.** With Leashguard Agent enabled, ask it to triage a normal-priority issue and add a comment or a low-risk field edit. Show the write going through, then open the Leashguard issue panel and point at the `allow` row.
+2. **Low-risk triage.** With Leashguard Agent enabled, ask it to triage a normal-priority issue and add a comment or a low-risk field edit. Show the write going through, then open the Leashguard issue panel from the Apps grid icon (top-right of the issue, not + or •••) and point at the `allow` row.
 
 3. **Held for approval.** Ask the agent to close or reassign a `prod` (or Highest-priority) issue. Show the `needs-approval` result, the pending row, and (if an approver accountId is set) the comment that mentions the approver. A human clicks **Approve**. The change is applied. Show the new log row.
 

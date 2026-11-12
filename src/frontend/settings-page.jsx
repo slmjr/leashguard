@@ -34,6 +34,7 @@ const App = () => {
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [isAdmin, setIsAdmin] = useState(false);
+  const [adminCheckError, setAdminCheckError] = useState("");
   const [form, setForm] = useState(emptyForm);
   const [audit, setAudit] = useState([]);
 
@@ -46,6 +47,7 @@ const App = () => {
       return;
     }
     setIsAdmin(Boolean(result.isAdmin));
+    setAdminCheckError(result.adminCheckError || "");
     setForm(policyToForm(result.policy));
     setAudit(result.audit || []);
     setLoading(false);
@@ -121,7 +123,11 @@ const App = () => {
         ) : null}
         {!isAdmin ? (
           <SectionMessage appearance="information" title="View only">
-            <Text>Only a project admin can change this policy.</Text>
+            <Text>
+              {adminCheckError
+                ? `Only a project admin can change this policy. ${adminCheckError}`
+                : "Only a project admin can change this policy."}
+            </Text>
           </SectionMessage>
         ) : null}
 
@@ -142,6 +148,7 @@ const App = () => {
 
             <Label labelFor="dailyDoneCap">Agent transitions to Done or Closed per day (needs approval after this)</Label>
             <Textfield id="dailyDoneCap" isDisabled={!isAdmin} value={form.dailyDoneCap} onChange={setField("dailyDoneCap")} />
+            <Text>Daily caps use UTC days (00:00–24:00 Coordinated Universal Time), not the site's local timezone. The hourly rate cap is a rolling 60 minutes.</Text>
 
             <Label labelFor="protectedPriorities">Protected priorities (comma-separated)</Label>
             <Textfield id="protectedPriorities" isDisabled={!isAdmin} value={form.protectedPriorities} onChange={setField("protectedPriorities")} />
