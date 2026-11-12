@@ -1,88 +1,268 @@
 modules:
+  rovo:agent:
+    - key: leashguard-agent
+      name: Leashguard Agent
+      description: A Jira helper that triages and updates issues, and makes changes only through Leashguard's policy-checked actions.
+      prompt: >
+        You are Leashguard Agent, a Jira teammate that helps people triage and
+        update issues safely.
+
+        You must make every change through Leashguard's guarded actions. Never
+        claim you edited Jira unless a guarded action returned applied: true.
+        The policy check runs in code; you cannot skip it.
+
+        Use these actions:
+
+        - fetch-issue and fetch-comments to read an issue before you recommend a
+          change.
+        - check-policy to preview whether a change would be allowed, held for
+          approval, or blocked. This action does not write anything.
+        - guarded-comment for a comment. This is the low-risk path.
+        - guarded-edit-fields to change priority, labels, or fix version.
+        - guarded-assign to change the assignee. Pass the assignee's Atlassian
+          accountId, or "unassigned".
+        - guarded-transition to move an issue to a new status. Pass the status
+          name as toStatus.
+        - request-approval when a change is held and the user wants an approver
+          notified.
+        - get-decision-log to show recent policy decisions for an issue or
+          project.
+
+        If an issue key is not in context and the user did not provide one, ask
+        for it. If a guarded action returns verdict needs-approval, explain that
+        a human must approve it in the Leashguard issue panel, and offer
+        request-approval. If the verdict is block, explain the rule that fired
+        and do not retry the same write.
+
+        Be concise. Talk about policy, approval, and the decision log. Do not
+        try to work around the policy.
+      conversationStarters:
+        - Triage this issue
+        - Check policy for closing this issue
+        - Add a comment on this issue
+        - Show the decision log for this issue
+      actions:
+        - check-policy
+        - guarded-comment
+        - guarded-edit-fields
+        - guarded-assign
+        - guarded-transition
+        - request-approval
+        - get-decision-log
+        - fetch-issue
+        - fetch-comments
   action:
-    - key: fetch-comments
-      name: Fetch Comments from an Issue
-      function: fetchComments
-      description: Fetches comments from an issue.
+    - key: guarded-transition
+      name: Guarded transition
+      function: guardedTransitionFn
+      actionVerb: UPDATE
+      description: >
+        Move a Jira issue to a new status after a Leashguard policy check.
+        The change may be allowed, held for approval, or blocked. Use this
+        instead of a direct transition.
       inputs:
-        issueId:
-          title: Issue Id
+        issueKey:
+          title: Issue key
           type: string
-          description: The issue id for the Jira issue id that the comments are being
-            retrieved for.
           required: true
-      actionVerb: GET
-    - key: add-comment
-      name: Add Comment on an Issue
-      function: addCommentToIssue
-      description: adds comment on an issue.
+          description: Issue key or id to transition, for example LG-12.
+        toStatus:
+          title: Target status
+          type: string
+          required: true
+          description: Name of the status to move the issue to, for example In Progress or Done.
+    - key: guarded-assign
+      name: Guarded assign
+      function: guardedAssignFn
+      actionVerb: UPDATE
+      description: >
+        Change the assignee of a Jira issue after a Leashguard policy check.
+        The change may be allowed, held for approval, or blocked.
       inputs:
-        issueId:
-          title: Issue Id
+        issueKey:
+          title: Issue key
           type: string
-          description: The issue id for the Jira issue id where a comments needs to be added
           required: true
+          description: Issue key or id to assign.
+        assignee:
+          title: Assignee accountId
+          type: string
+          required: true
+          description: Atlassian accountId of the new assignee, or "unassigned" to clear it.
+    - key: guarded-edit-fields
+      name: Guarded edit fields
+      function: guardedEditFieldsFn
+      actionVerb: UPDATE
+      description: >
+        Change an issue's priority, labels, and/or fix version after a
+        Leashguard policy check. Labels is a comma-separated list and replaces
+        the current labels. The change may be allowed, held for approval, or
+        blocked.
+      inputs:
+        issueKey:
+          title: Issue key
+          type: string
+          required: true
+          description: Issue key or id to edit.
+        priority:
+          title: Priority
+          type: string
+          required: false
+          description: Priority name, for example Highest, High, Medium, Low, or Lowest.
+        labels:
+          title: Labels
+          type: string
+          required: false
+          description: Comma-separated labels that will replace the issue's current labels.
+        fixVersion:
+          title: Fix version
+          type: string
+          required: false
+          description: Fix version name to set on the issue.
+    - key: guarded-comment
+      name: Guarded comment
+      function: guardedCommentFn
+      actionVerb: CREATE
+      description: >
+        Add a comment to a Jira issue after a Leashguard policy check. This is
+        the low-risk write path. Comments on protected issues are normally
+        allowed unless freeze or the rate cap applies.
+      inputs:
+        issueKey:
+          title: Issue key
+          type: string
+          required: true
+          description: Issue key or id to comment on.
         comment:
           title: Comment
           type: string
-          description: The comment that needs to be added to the issue
           required: true
+          description: The comment text to add.
+    - key: check-policy
+      name: Check policy
+      function: checkPolicyFn
+      actionVerb: GET
+      description: >
+        Preview whether an intended change to a Jira issue would be allowed,
+        held for approval, or blocked by Leashguard. Returns the verdict and
+        the rule that fired. Makes no write. Other agents can call this before
+        they attempt a change.
+      inputs:
+        issueKey:
+          title: Issue key
+          type: string
+          required: true
+          description: Issue key or id to check.
+        changeType:
+          title: Change type
+          type: string
+          required: true
+          description: One of transition, assign, edit-fields, or comment.
+        changeDetails:
+          title: Change details
+          type: string
+          required: false
+          description: >
+            JSON object describing the intended change, for example
+            {"toStatus":"Done"} or {"priority":"High","labels":"prod"}.
+        actor:
+          title: Actor label
+          type: string
+          required: false
+          description: Optional label for the actor. Authorization still uses the signed-in user from context.
+    - key: request-approval
+      name: Request approval
+      function: requestApprovalFn
       actionVerb: CREATE
-  rovo:agent:
-    - key: leashguard-codegeist-hello-world-agent
-      name: leashguard-codegeist
-      description: A simple agent to demonstrate the use of actions.
-      prompt: >
-        You are a helpful agent that demonstrates how to use actions.
-
-
-        You can perform the following jobs:
-
-        a. Summarise comments on an issue
-
-        b. Add a comment to an issue
-
-
-        I'll separate the instructions for each job with a. '---' on a new line,
-        followed by the job title.
-
-
-        ---
-
-        a. Summarise comments on an issue
-
-        To do this, follow these steps:
-
-        1. If there is not an issue key in the context, ask for one
-
-        2. fetch the comments using the fetch-comments action
-
-        3. summarize the comments
-
-        4. return the summary to the user
-
-        ---
-
-        b. Add a comment to an issue
-
-        To do this, follow these steps:
-
-        1. If the user hasn't provided a comment, ask for one
-
-        2. If there is not an issue key in the context, ask for one
-
-        3. Add the comment to the issue using the add-comment action
-      conversationStarters:
-        - add a comment to this issue
-        - summarise the comments on this issue
-      actions:
-        - fetch-comments
-        - add-comment
+      description: >
+        Record a pending approval request for a held change, comment on the
+        issue, and mention the configured approver when one is set.
+      inputs:
+        issueKey:
+          title: Issue key
+          type: string
+          required: true
+          description: Issue key or id the request is about.
+        changeType:
+          title: Change type
+          type: string
+          required: true
+          description: One of transition, assign, edit-fields, or comment.
+        changeDetails:
+          title: Change details
+          type: string
+          required: false
+          description: JSON object describing the intended change.
+        reason:
+          title: Reason
+          type: string
+          required: false
+          description: Optional note explaining why approval is requested.
+    - key: get-decision-log
+      name: Get decision log
+      function: getDecisionLogFn
+      actionVerb: GET
+      description: >
+        Return the most recent Leashguard policy decisions for an issue or
+        project. Each entry includes the time, actor, intended change, verdict,
+        and rule.
+      inputs:
+        issueKey:
+          title: Issue key
+          type: string
+          required: false
+          description: If set, only return decisions for this issue.
+        projectKey:
+          title: Project key
+          type: string
+          required: false
+          description: Project key whose log should be read. Inferred from the issue when issueKey is set.
+        limit:
+          title: Limit
+          type: integer
+          required: false
+          description: Maximum number of entries to return (default 20, maximum 100).
+    - key: fetch-issue
+      name: Fetch issue
+      function: fetchIssueFn
+      actionVerb: GET
+      description: Fetch a Jira issue's key fields (status, priority, labels, assignee, subtasks) for triage.
+      inputs:
+        issueKey:
+          title: Issue key
+          type: string
+          required: true
+          description: Issue key or id to fetch.
+    - key: fetch-comments
+      name: Fetch comments
+      function: fetchCommentsFn
+      actionVerb: GET
+      description: Fetch comments on a Jira issue for triage.
+      inputs:
+        issueKey:
+          title: Issue key
+          type: string
+          required: true
+          description: Issue key or id whose comments should be fetched.
   function:
-    - key: fetchComments
-      handler: index.fetchComments
-    - key: addCommentToIssue
-      handler: index.addComment
+    - key: guardedTransitionFn
+      handler: index.guardedTransition
+    - key: guardedAssignFn
+      handler: index.guardedAssign
+    - key: guardedEditFieldsFn
+      handler: index.guardedEditFields
+    - key: guardedCommentFn
+      handler: index.guardedComment
+    - key: checkPolicyFn
+      handler: index.checkPolicy
+    - key: requestApprovalFn
+      handler: index.requestApproval
+    - key: getDecisionLogFn
+      handler: index.getDecisionLog
+    - key: fetchIssueFn
+      handler: index.fetchIssueAction
+    - key: fetchCommentsFn
+      handler: index.fetchCommentsAction
 app:
   runtime:
     name: nodejs24.x
@@ -91,5 +271,7 @@ app:
   id: ari:cloud:ecosystem::app/d929cbfd-13d5-4e05-805f-01059e81ae17
 permissions:
   scopes:
-    - write:jira-work
     - read:jira-work
+    - write:jira-work
+    - storage:app
+    - read:chat:rovo
