@@ -263,6 +263,23 @@ modules:
       handler: index.fetchIssueAction
     - key: fetchCommentsFn
       handler: index.fetchCommentsAction
+    - key: issuePanelResolver
+      handler: index.issuePanelHandler
+  jira:issuePanel:
+    - key: leashguard-issue-panel
+      resource: issue-panel
+      resolver:
+        function: issuePanelResolver
+      render: native
+      title: Leashguard
+      icon: https://developer.atlassian.com/platform/forge/images/icons/issue-panel-icon.svg
+  jira:projectSettingsPage:
+    - key: leashguard-settings
+      resource: settings-page
+      resolver:
+        function: issuePanelResolver
+      render: native
+      title: Leashguard
 app:
   runtime:
     name: nodejs24.x
@@ -275,3 +292,8 @@ permissions:
     - write:jira-work
     - storage:app
     - read:chat:rovo
+resources:
+  - key: issue-panel
+    path: src/frontend/issue-panel.jsx
+  - key: settings-page
+    path: src/frontend/settings-page.jsx

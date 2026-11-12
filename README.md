@@ -1,0 +1,36 @@
+# Leashguard
+
+Leashguard lets a Rovo agent work in Jira without handing it the keys. Every write the agent makes goes through a policy check that is enforced in code, not in the prompt. Some writes are allowed, some are held for a human to approve, and some are blocked. Each decision is logged, and a team lead can freeze all agent writes from the project settings page.
+
+This is a Codegeist 2026 Forge app (Apps for Software Teams, Best Agents bonus). Brand and vendor name: **Leashguard**. The agent is **Leashguard Agent**.
+
+## What it does
+
+- **Leashguard Agent** triages and updates Jira issues using only guarded actions.
+- **Guarded writes** (`guarded-transition`, `guarded-assign`, `guarded-edit-fields`, `guarded-comment`) call `policy.evaluate()` before any Jira change.
+- **Reusable actions** other agents can call: `check-policy` (dry run), `request-approval`, `get-decision-log`.
+- **Issue panel** named Leashguard shows that issue's decision log and pending approvals, with Approve and Reject. Only a human can resolve a hold. Approve applies the held change.
+- **Project settings** page named Leashguard lets a project admin edit the policy, flip **Freeze agent writes**, set an approver accountId, and see a policy-change log.
+
+Default rules (all configurable per project):
+
+1. Freeze blocks every guarded write.
+2. Rate cap: at most 20 agent writes per project per rolling hour, otherwise block.
+3. Daily cap: at most 10 agent transitions to Done or Closed per UTC day, otherwise needs approval.
+4. Issues with priority Highest, or labels `prod` / `security`, need approval for any change except a comment.
+5. More than 5 different issues written by the same actor within 5 minutes needs approval.
+6. Closing an issue that still has open subtasks is blocked.
+7. Anything else is allowed and logged.
+
+## Development
+
+```bash
+npm test
+forge lint -e development
+forge deploy -e development
+forge install -s <site>.atlassian.net -p Jira -e development --non-interactive --confirm-scopes
+```
+
+Do not use Forge LLM or Containers. Stay inside the free monthly allowance.
+
+Judge setup: see [docs/JUDGE_SETUP.md](docs/JUDGE_SETUP.md). Demo outline: [docs/DEMO_SCRIPT.md](docs/DEMO_SCRIPT.md).

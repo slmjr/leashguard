@@ -9,3 +9,4 @@ export {
   fetchIssueAction,
   fetchCommentsAction,
 } from "./actions/handlers.js";
+export { issuePanelHandler } from "./resolvers/index.js";
