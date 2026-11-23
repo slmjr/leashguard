@@ -1,6 +1,6 @@
 # Leashguard
 
-Leashguard lets a Rovo agent work in Jira without handing it the keys. Every write the agent makes goes through a policy check that is enforced in code, not in the prompt. Some writes are allowed, some are held for a human to approve, and some are blocked. Each decision is logged, and a team lead can freeze all agent writes from the project settings page.
+Leashguard lets a Rovo agent work in Jira without handing it the keys. Every write the agent makes goes through a policy check that is enforced in code, not in the prompt. Some writes are allowed, some are held for a human to approve, and some are blocked. Each decision is logged, and a team lead can freeze all agent writes from the space settings page.
 
 This is a Codegeist 2026 Forge app (Apps for Software Teams, Best Agents bonus). Brand and vendor name: **Leashguard**. The agent is **Leashguard Agent**.
 
@@ -8,9 +8,9 @@ This is a Codegeist 2026 Forge app (Apps for Software Teams, Best Agents bonus).
 
 - **Leashguard Agent** triages and updates Jira issues using only guarded actions.
 - **Guarded writes** (`guarded-transition`, `guarded-assign`, `guarded-edit-fields`, `guarded-comment`) call `policy.evaluate()` before any Jira change.
-- **Reusable actions** other agents can call: `check-policy` (dry run), `request-approval`, `get-decision-log`.
-- **Issue panel** named Leashguard shows that issue's decision log and pending approvals. Open it from the **View app actions** button under the issue title (not a top-right Apps grid, and not the + or ••• menus). Only a human can resolve a hold. Approve applies the held change. Approve and Reject work only for the configured approver, or for a project admin who is not that request's context principal; a self-approval attempt is blocked and logged. The requester (the held request's context principal) cannot Approve or Reject their own request; they can only **Withdraw** it. Withdraw is logged as `withdrawn` and never applies the change.
-- **Project settings** page named Leashguard lets a project admin edit the policy, flip **Freeze agent writes**, set an approver accountId, and see a policy-change log. Daily caps use UTC days.
+- **Reusable actions** other agents can call: `check-policy` (dry run, no write), `request-approval`, `get-decision-log`.
+- **Issue panel** named Leashguard shows that issue's decision log and pending approvals. Open it from the **View app actions** button under the issue title (not a top-right Apps grid, and not the + or ••• menus). After you add it once, the panel sits above Activity. Only a human can resolve a hold. Approve applies the held change. Approve and Reject work only for the configured approver, or for a project admin who is not that request's context principal; a self-approval attempt is blocked and logged. The requester (the held request's context principal) cannot Approve or Reject their own request; they can only **Withdraw** it. Withdraw is logged as `withdrawn` and never applies the change.
+- **Space settings** page (Project settings → Apps → **Leashguard**) lets a project admin edit the policy, flip **Freeze agent writes**, set an approver accountId, and see a policy-change log. Daily caps use UTC days.
 
 Default rules (all configurable per project):
 
@@ -31,6 +31,6 @@ forge deploy -e development
 forge install -s <site>.atlassian.net -p Jira -e development --non-interactive --confirm-scopes
 ```
 
-Do not use Forge LLM or Containers. Stay inside the free monthly allowance.
+Do not use Forge LLM or Containers. Stay inside the free monthly allowance. Do not deploy to production unless that deploy has been reviewed first.
 
-Judge setup: see [docs/JUDGE_SETUP.md](docs/JUDGE_SETUP.md). Demo outline: [docs/DEMO_SCRIPT.md](docs/DEMO_SCRIPT.md).
+Judge setup, including the production Sharing install link: [docs/JUDGE_SETUP.md](docs/JUDGE_SETUP.md). Timed demo walkthrough: [docs/DEMO_SCRIPT.md](docs/DEMO_SCRIPT.md). Operator shot list for capturing screenshots on the clean demo site: [docs/demo-shotlist.md](docs/demo-shotlist.md).
