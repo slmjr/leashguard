@@ -14,7 +14,7 @@ export function humanActor(req) {
   return { id: String(id), type: ACTOR_TYPE.HUMAN };
 }
 
-export function shapeIssuePanelData({ issueKey, projectKey, entries, pending, policy, viewer }) {
+export function shapeIssuePanelData({ issueKey, projectKey, entries, pending, policy, viewer, isAdmin = false }) {
   const list = Array.isArray(pending) ? pending : [];
   return {
     ok: true,
@@ -24,6 +24,7 @@ export function shapeIssuePanelData({ issueKey, projectKey, entries, pending, po
     entries,
     pending: list.filter((item) => item.status === "pending"),
     viewerAccountId: viewer?.id || "",
+    isAdmin: Boolean(isAdmin),
   };
 }
 
@@ -83,10 +84,14 @@ export async function canAdministerProject(projectKey, requestMyPermissions) {
 export async function getIssuePanelData(req, deps) {
   const { issueKey, projectKey } = extensionIssue(req);
   if (!issueKey) return { ok: false, error: "No issue is in context." };
-  const [entries, pending, policy] = await Promise.all([
+  const adminCheck = deps.canAdministerProject
+    ? deps.canAdministerProject(projectKey)
+    : Promise.resolve({ isAdmin: false, error: "" });
+  const [entries, pending, policy, admin] = await Promise.all([
     deps.readLog({ projectKey, issueKey, limit: 20 }),
     deps.loadPending(issueKey),
     deps.loadPolicy(projectKey),
+    adminCheck,
   ]);
   return shapeIssuePanelData({
     issueKey,
@@ -95,6 +100,7 @@ export async function getIssuePanelData(req, deps) {
     pending,
     policy,
     viewer: humanActor(req),
+    isAdmin: admin.isAdmin,
   });
 }
 
@@ -103,7 +109,8 @@ export async function resolvePending(req, deps) {
   const actor = humanActor(req);
   if (!actor.id) return { ok: false, error: "Sign in to approve or reject a change." };
   const pendingId = req.payload?.pendingId;
-  const approved = Boolean(req.payload?.approved);
+  // Only a strict boolean true is an approval. "false", 1, or "true" are rejects.
+  const approved = req.payload?.approved === true;
   const pendingList = await deps.loadPending(issueKey);
   const pending = pendingList.find((item) => item.id === pendingId);
   if (!pending) return { ok: false, error: "That approval request was not found." };
@@ -133,11 +140,13 @@ export async function withdrawPending(req, deps) {
   if (!pending) return { ok: false, error: "That approval request was not found." };
   const resolvedProjectKey = projectKey || pending.projectKey;
   try {
+    const admin = await deps.canAdministerProject(resolvedProjectKey);
     return await deps.withdrawPendingRequest({
       pending,
       issueKey,
       projectKey: resolvedProjectKey,
       actor,
+      isProjectAdmin: admin.isAdmin,
     });
   } catch (error) {
     return { ok: false, error: error.message };

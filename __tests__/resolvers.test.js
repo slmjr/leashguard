@@ -109,6 +109,7 @@ describe("shapeIssuePanelData", () => {
     assert.equal(data.freeze, true);
     assert.deepEqual(data.pending.map((item) => item.id), ["p-1"]);
     assert.equal(data.viewerAccountId, "viewer-1");
+    assert.equal(data.isAdmin, false);
     assert.deepEqual(data.entries, [{ ts: "1" }]);
   });
 
@@ -124,6 +125,20 @@ describe("shapeIssuePanelData", () => {
     assert.deepEqual(data.pending, []);
     assert.equal(data.freeze, false);
     assert.equal(data.viewerAccountId, "");
+    assert.equal(data.isAdmin, false);
+  });
+
+  it("passes isAdmin through when the viewer can administer the project", () => {
+    const data = shapeIssuePanelData({
+      issueKey: "LG-9",
+      projectKey: "LG",
+      entries: [],
+      pending: [],
+      policy: {},
+      viewer: { id: "admin-1" },
+      isAdmin: true,
+    });
+    assert.equal(data.isAdmin, true);
   });
 });
 
@@ -138,6 +153,7 @@ describe("getIssuePanelData", () => {
     assert.equal(result.pending.length, 1);
     assert.equal(result.pending[0].id, "pending-1");
     assert.equal(result.viewerAccountId, PRINCIPAL);
+    assert.equal(result.isAdmin, true);
     assert.equal(result.entries.length, 1);
   });
 
@@ -197,6 +213,33 @@ describe("resolvePending and withdrawPending", () => {
     const { deps } = memoryDeps();
     await resolvePending(issueReq({ payload: { pendingId: "pending-1" } }), deps);
     assert.equal(deps.resolvePendingRequest.mock.calls[0].arguments[0].approved, false);
+  });
+
+  it("approves only when payload.approved is the boolean true", async () => {
+    const { deps } = memoryDeps();
+    for (const approved of ["false", "true", 1, "yes", 0, false]) {
+      deps.resolvePendingRequest.mock.resetCalls();
+      await resolvePending(issueReq({ payload: { pendingId: "pending-1", approved } }), deps);
+      assert.equal(
+        deps.resolvePendingRequest.mock.calls[0].arguments[0].approved,
+        false,
+        `approved=${JSON.stringify(approved)} should be treated as reject`
+      );
+    }
+    deps.resolvePendingRequest.mock.resetCalls();
+    await resolvePending(issueReq({ payload: { pendingId: "pending-1", approved: true } }), deps);
+    assert.equal(deps.resolvePendingRequest.mock.calls[0].arguments[0].approved, true);
+  });
+
+  it("passes isProjectAdmin through to withdrawPendingRequest", async () => {
+    const { deps } = memoryDeps();
+    const result = await withdrawPending(
+      issueReq({ accountId: ADMIN, payload: { pendingId: "pending-1" } }),
+      deps
+    );
+    assert.equal(result.ok, true);
+    assert.equal(deps.withdrawPendingRequest.mock.callCount(), 1);
+    assert.equal(deps.withdrawPendingRequest.mock.calls[0].arguments[0].isProjectAdmin, true);
   });
 
   it("maps thrown core errors to { ok: false, error }", async () => {

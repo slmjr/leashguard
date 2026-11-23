@@ -332,4 +332,62 @@ describe("withdrawPendingRequest additional cases", () => {
       /Only a human can withdraw/
     );
   });
+
+  it("lets a project admin withdraw an orphaned request and does not apply the write", async () => {
+    const { state, applyWrite, deps } = memoryDeps();
+    const result = await withdrawPendingRequest(
+      {
+        pending: heldRequest({ actorId: "" }),
+        issueKey: "LG-9",
+        projectKey: "LG",
+        actor: human(ADMIN),
+        isProjectAdmin: true,
+        now: Date.parse("2026-11-12T01:00:00.000Z"),
+      },
+      deps
+    );
+    assert.equal(result.ok, true);
+    assert.equal(result.withdrawn, true);
+    assert.equal(result.applied, false);
+    assert.equal(state.pending[0].status, "withdrawn");
+    assert.equal(state.log[0].verdict, VERDICT.WITHDRAWN);
+    assert.equal(state.log[0].actorId, ADMIN);
+    assert.match(state.log[0].reason, /orphaned/i);
+    assert.equal(applyWrite.mock.callCount(), 0);
+  });
+
+  it("does not let a project admin withdraw a request that still has a requester", async () => {
+    const { state, applyWrite, deps } = memoryDeps();
+    const result = await withdrawPendingRequest(
+      {
+        pending: heldRequest(),
+        issueKey: "LG-9",
+        projectKey: "LG",
+        actor: human(ADMIN),
+        isProjectAdmin: true,
+      },
+      deps
+    );
+    assert.equal(result.ok, false);
+    assert.equal(result.blocked, "unauthorized");
+    assert.equal(state.pending[0].status, "pending");
+    assert.equal(applyWrite.mock.callCount(), 0);
+  });
+
+  it("does not let a non-admin withdraw an orphaned request", async () => {
+    const { state, deps } = memoryDeps();
+    const result = await withdrawPendingRequest(
+      {
+        pending: heldRequest({ actorId: "" }),
+        issueKey: "LG-9",
+        projectKey: "LG",
+        actor: human("random-user"),
+        isProjectAdmin: false,
+      },
+      deps
+    );
+    assert.equal(result.ok, false);
+    assert.equal(result.blocked, "unauthorized");
+    assert.equal(state.pending[0].status, "pending");
+  });
 });

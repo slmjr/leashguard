@@ -1,37 +1,43 @@
 # Test notes (2026-11-24, Asia/Tokyo)
 
-Local-only coverage pass ahead of the Dec 8 product pass and kill check. No deploy, install, or Marketplace action.
+Local-only coverage and follow-up fixes ahead of the Dec 8 product pass and kill check. No deploy, install, or Marketplace action.
 
-## Coverage added
+## Coverage
 
-Before: 43 tests (policy rules, approval/withdraw authorization, pending-resolution happy path, decision-log cap/filter). After: 169 tests.
-
-New or extended areas:
-
-- Resolver helpers and handlers: issue/project context, human actor, issue-panel data shaping (pending-only filter, freeze, viewer), getIssuePanelData, resolvePending, withdrawPending, getSettingsData, saveSettings (admin gate, missing permissions, policy diffs), canAdministerProject (missing key, 403, thrown request, ADMINISTER vs ADMINISTER_PROJECTS).
-- Rovo actions and the guarded-write pipeline: missing issue key, load failures, allow/hold/block, Jira apply failure after an allow, guarded transition/assign/edit/comment validation, check-policy dry run (no log/write), request-approval (missing changeType, comment failure still records pending), decision log, fetch issue/comments.
-- Issue-panel and settings data shaping: formatTime, formatChange, policyToForm / formToPolicy, including an empty approver and blank numeric fields.
-- Policy and approval edges: malformed evaluate input, cap of zero, first SPEC-order rule of a winning verdict, helper case-insensitivity, empty approver, no second admin (solo admin cannot self-approve), missing principal id, whitespace ids.
-- Storage math and KVS keys, Jira mapping/error/transition/assignee/edit/comment helpers, held-write routing (`planHeldWrite`), context parsing, decision-log compacting, reject/unauthorized/stale/apply-failure paths in pending resolution.
-
-Production code was reorganized just enough to make this testable (pure helpers extracted; optional `deps` on action handlers). Behavior of the Forge wiring in `src/resolvers/index.js` is unchanged.
+- First pass (`7f455fe`): 43 → 169 tests, with helpers extracted so resolvers, Rovo actions, panel/settings shaping, and storage/Jira helpers can be unit-tested.
+- This follow-up: 169 → 180 tests, covering the small open-concern fixes below.
 
 ## Bugs found and fixed
 
-These are small, clearly correct fixes included in this commit:
+From `7f455fe`:
 
-1. **Corrupt usage timestamps could crash `loadUsage`.** `utcDay` called `toISOString()` on an invalid date, which throws. A stored write with `wasDoneOrClosed: true` and a bad `ts` would fail the daily-cap count. `utcDay` now returns `""` for invalid times, and those rows are skipped.
-2. **`parseChangeDetails` accepted JSON arrays.** `typeof [] === "object"`, so `"[1,2]"` (or a raw array) became the intended change and was later spread into `{0:…, 1:…}`. Arrays now normalize to `{}`.
-3. **`summarizeUsage` now treats a null project/actor as empty.** `loadUsage` already defaulted with `|| {}`; the extracted helper matches that.
+1. **Corrupt usage timestamps could crash `loadUsage`.** `utcDay` now returns `""` for invalid times, and those rows are skipped.
+2. **`parseChangeDetails` accepted JSON arrays.** Arrays now normalize to `{}`.
+3. **`summarizeUsage` treats a null project/actor as empty.**
 
-## Open concerns (not fixed here)
+From this follow-up:
 
-- **`toPositiveInt` keeps 0.** A rate cap of 0 blocks every guarded write; a daily Done cap of 0 holds every close. The settings form maps a blank number with `Number("")`, which is 0, so clearing a cap and saving would install a 0 cap rather than restoring the default. Worth tightening before Dec 8 (treat blank/0 as default, or reject 0 in the form).
-- **`normalizePolicy` does not trim `approverAccountId`.** The settings form trims, but a direct save of `"  "` would store whitespace. Authorization trims, so it would be treated as no approver.
-- **`normalizePolicy`'s comment says unknown keys are preserved; they are dropped.** Comment drift only; evaluate does not use unknown keys.
-- **Self-approval is skipped when the pending request has no `actorId`.** A project admin can then approve an orphaned request; withdraw is impossible because there is no principal to match.
-- **`Boolean(req.payload?.approved)` treats the string `"false"` as truthy.** The issue panel sends a real boolean today. A malformed invoke could approve instead of reject.
-- **Approve applies the Jira write before updating pending/usage.** If `applyWrite` succeeds and `recordAppliedWrite` or `updatePending` then throws, the change is already in Jira but the request may stay pending. Larger than a one-line fix.
+4. **Blank cap fields in the settings form no longer become 0.** `formToPolicy` falls blank, whitespace, or invalid cap values back to the official default (20 / 10 / 5 / 5). An explicit `0` typed in the field is still stored as 0; the input is a free-text field and no separate "block all writes" control was added.
+5. **`normalizePolicy` trims `approverAccountId`** and treats whitespace-only as empty. The comment that claimed unknown keys were preserved was also corrected (they are dropped).
+6. **Approve requires `payload.approved === true`.** The string `"false"`, `"true"`, `1`, or any other non-boolean is treated as reject. The issue panel already sends a real boolean.
+7. **Orphaned pending requests (no `actorId`) can be withdrawn by a project admin.** A non-admin still cannot, and an admin still cannot withdraw someone else's request that has a requester. The issue panel loads `isAdmin` and shows Withdraw on orphans for admins, alongside Approve/Reject.
+
+## Design note (not implemented): approve-then-record failure
+
+If `applyWrite` succeeds on approve and then `recordAppliedWrite` or `updatePending` throws, the Jira write is already applied but the request may stay `pending`. A later Approve could apply the change a second time (for example a second comment, or a transition that is no longer valid).
+
+This is larger than a one-line fix. A later pass should make the approve path idempotent rather than wrapping the existing sequence in a broad try/catch:
+
+1. After a successful Jira write, persist a receipt on the pending request first (status `applying` or `applied`, plus a write id such as a transition id or comment id) before relying on usage counters.
+2. Treat a retry of an already-applied request as success: if the issue is already in the intended state, or a receipt is present, skip Jira and finish `recordAppliedWrite` + `status: "approved"`.
+3. Make `recordAppliedWrite` safe to retry (do not double-count a write that is already the newest matching row for that issue/actor/ts).
+
+Until then, the existing behavior is: if `applyWrite` itself throws, the request stays pending and usage is not recorded (tested). The post-write bookkeeping gap remains.
+
+## Remaining open concerns
+
+- **`toPositiveInt` still keeps an explicit 0.** That is now reachable from the settings form only if someone types `0`. A rate cap of 0 still blocks every guarded write; a daily Done cap of 0 still holds every close. A dedicated control was not added.
+- **Self-approval is skipped when the pending request has no `actorId`.** A project admin can still approve or reject an orphan, which is the intended escape hatch; they can also withdraw it now.
 - **`fetchCommentsAction` returns the raw issue ref as `issueKey`**, not a canonical key from `fetchIssue`.
 - **`compactIntended` silently drops nested objects** in a decision-log entry (arrays and primitives are kept).
 - **No second admin + empty approver** is enforced correctly (the requester cannot self-approve), but it is still an operational gap for a single-admin demo site. Already noted in `DEVIATIONS.md` (S8/S10 skipped).

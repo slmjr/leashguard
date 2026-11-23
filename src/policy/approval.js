@@ -11,7 +11,9 @@
  * Callers must log that attempt as a blocked self-approval.
  *
  * The principal may WITHDRAW their own pending request. That is the only
- * action they can take on it. Withdraw never applies the held change.
+ * action they can take on it. If the request has no actorId (orphaned), a
+ * project admin may withdraw it so it is not stuck. Withdraw never applies
+ * the held change.
  */
 export const APPROVAL_DENY = Object.freeze({
   SELF: "self-approval",
@@ -63,9 +65,11 @@ export function authorizePendingResolution({
 }
 
 /**
- * Only the held request's context principal may withdraw it.
+ * The held request's context principal may withdraw it. If the request has
+ * no principal (orphaned), a project admin may withdraw it. A principal
+ * who is also an admin still cannot withdraw someone else's request.
  */
-export function authorizePendingWithdrawal({ actorId, requestPrincipalId }) {
+export function authorizePendingWithdrawal({ actorId, requestPrincipalId, isProjectAdmin = false }) {
   const actor = String(actorId || "").trim();
   const principal = String(requestPrincipalId || "").trim();
 
@@ -82,10 +86,16 @@ export function authorizePendingWithdrawal({ actorId, requestPrincipalId }) {
     return { allowed: true, reason: "requester" };
   }
 
+  if (!principal && isProjectAdmin) {
+    return { allowed: true, reason: "project-admin" };
+  }
+
   return {
     allowed: false,
     reason: APPROVAL_DENY.UNAUTHORIZED,
     rule: "approval-unauthorized",
-    message: "Only the requester can withdraw this held request.",
+    message: principal
+      ? "Only the requester can withdraw this held request."
+      : "Only a project admin can withdraw a held request that has no requester.",
   };
 }

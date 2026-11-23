@@ -14,7 +14,7 @@ import ForgeReconciler, {
 } from "@forge/react";
 import { invoke } from "@forge/bridge";
 import { useProductContext } from "@forge/react";
-import { formatChange, formatTime } from "./format.js";
+import { formatChange, formatTime, pendingViewerActions } from "./format.js";
 
 const verdictAppearance = {
   allow: "success",
@@ -147,32 +147,7 @@ const App = () => {
                     {item.decision?.rule ? ` — ${item.decision.rule}` : ""}
                   </Text>
                   <Text>{item.decision?.reason || "Held for approval."}</Text>
-                  {item.actorId && item.actorId === data.viewerAccountId ? (
-                    <Button
-                      appearance="default"
-                      isDisabled={Boolean(busyId)}
-                      onClick={() => withdraw(item.id)}
-                    >
-                      {busyId === item.id ? "Working…" : "Withdraw"}
-                    </Button>
-                  ) : (
-                    <ButtonGroup>
-                      <Button
-                        appearance="primary"
-                        isDisabled={Boolean(busyId)}
-                        onClick={() => resolve(item.id, true)}
-                      >
-                        {busyId === item.id ? "Working…" : "Approve"}
-                      </Button>
-                      <Button
-                        appearance="danger"
-                        isDisabled={Boolean(busyId)}
-                        onClick={() => resolve(item.id, false)}
-                      >
-                        Reject
-                      </Button>
-                    </ButtonGroup>
-                  )}
+                  {pendingActionButtons(item, data, busyId, resolve, withdraw)}
                 </Stack>
               </Box>
             ))}
@@ -201,6 +176,45 @@ const App = () => {
   );
 };
 
+
+
+function pendingActionButtons(item, data, busyId, resolve, withdraw) {
+  const actions = pendingViewerActions(item, {
+    viewerAccountId: data?.viewerAccountId,
+    isAdmin: data?.isAdmin,
+  });
+  return (
+    <Stack space="space.100">
+      {actions.canResolve ? (
+        <ButtonGroup>
+          <Button
+            appearance="primary"
+            isDisabled={Boolean(busyId)}
+            onClick={() => resolve(item.id, true)}
+          >
+            {busyId === item.id ? "Working…" : "Approve"}
+          </Button>
+          <Button
+            appearance="danger"
+            isDisabled={Boolean(busyId)}
+            onClick={() => resolve(item.id, false)}
+          >
+            Reject
+          </Button>
+        </ButtonGroup>
+      ) : null}
+      {actions.canWithdraw ? (
+        <Button
+          appearance="default"
+          isDisabled={Boolean(busyId)}
+          onClick={() => withdraw(item.id)}
+        >
+          {busyId === item.id ? "Working…" : "Withdraw"}
+        </Button>
+      ) : null}
+    </Stack>
+  );
+}
 
 ForgeReconciler.render(
   <React.StrictMode>

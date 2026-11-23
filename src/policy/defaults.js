@@ -2,7 +2,7 @@ import { DEFAULT_POLICY } from "./constants.js";
 
 /**
  * Return a mutable policy object with defaults applied.
- * Unknown keys from storage are preserved but never required by evaluate().
+ * Unknown keys from storage are dropped; evaluate() does not use them.
  */
 export function normalizePolicy(raw) {
   const src = raw && typeof raw === "object" ? raw : {};
@@ -21,7 +21,7 @@ export function normalizePolicy(raw) {
     protectedLabels: labels,
     bulkIssueLimit: toPositiveInt(src.bulkIssueLimit, DEFAULT_POLICY.bulkIssueLimit),
     bulkWindowMinutes: toPositiveInt(src.bulkWindowMinutes, DEFAULT_POLICY.bulkWindowMinutes),
-    approverAccountId: src.approverAccountId ? String(src.approverAccountId) : "",
+    approverAccountId: String(src.approverAccountId ?? "").trim(),
     logCap: toPositiveInt(src.logCap, DEFAULT_POLICY.logCap),
   };
 }

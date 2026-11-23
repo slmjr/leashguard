@@ -66,10 +66,11 @@ describe("normalizePolicy edge cases", () => {
     assert.deepEqual(policy.protectedLabels, ["prod", "security"]);
   });
 
-  it("stringifies a configured approver and treats whitespace-only as set (not trimmed here)", () => {
+  it("stringifies a configured approver, trims it, and treats whitespace-only as empty", () => {
     assert.equal(normalizePolicy({ approverAccountId: 123 }).approverAccountId, "123");
-    // normalizePolicy does not trim; a whitespace-only value is truthy and kept as a string.
-    assert.equal(normalizePolicy({ approverAccountId: "  " }).approverAccountId, "  ");
+    assert.equal(normalizePolicy({ approverAccountId: "  acct-1  " }).approverAccountId, "acct-1");
+    assert.equal(normalizePolicy({ approverAccountId: "  " }).approverAccountId, "");
+    assert.equal(normalizePolicy({ approverAccountId: null }).approverAccountId, "");
   });
 });
 
@@ -268,10 +269,32 @@ describe("approval: empty approver, whitespace, missing principal", () => {
     assert.equal(result.reason, "project-admin");
   });
 
-  it("does not allow withdraw when the request principal id is missing", () => {
+  it("lets a project admin withdraw an orphaned request (no principal)", () => {
+    const admin = authorizePendingWithdrawal({
+      actorId: "admin-1",
+      requestPrincipalId: "",
+      isProjectAdmin: true,
+    });
+    assert.equal(admin.allowed, true);
+    assert.equal(admin.reason, "project-admin");
+  });
+
+  it("does not allow a non-admin to withdraw when the request principal id is missing", () => {
     const result = authorizePendingWithdrawal({
       actorId: "someone",
       requestPrincipalId: "",
+      isProjectAdmin: false,
+    });
+    assert.equal(result.allowed, false);
+    assert.equal(result.reason, APPROVAL_DENY.UNAUTHORIZED);
+    assert.match(result.message, /project admin/i);
+  });
+
+  it("does not let a project admin withdraw someone else's request", () => {
+    const result = authorizePendingWithdrawal({
+      actorId: "admin-1",
+      requestPrincipalId: "agent-1",
+      isProjectAdmin: true,
     });
     assert.equal(result.allowed, false);
     assert.equal(result.reason, APPROVAL_DENY.UNAUTHORIZED);

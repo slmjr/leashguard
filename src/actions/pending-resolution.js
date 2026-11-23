@@ -91,11 +91,11 @@ export async function resolvePendingRequest(
 
 /**
  * The request's context principal may withdraw their own pending request.
- * This is the only action they can take on it. The held change is never
- * applied: deps.applyWrite is not called.
+ * A project admin may withdraw an orphaned request (no actorId). The held
+ * change is never applied: deps.applyWrite is not called.
  */
 export async function withdrawPendingRequest(
-  { pending, issueKey, projectKey, actor, now = Date.now() },
+  { pending, issueKey, projectKey, actor, isProjectAdmin = false, now = Date.now() },
   deps
 ) {
   if (!pending || pending.status !== "pending") {
@@ -108,6 +108,7 @@ export async function withdrawPendingRequest(
   const auth = authorizePendingWithdrawal({
     actorId: actor.id,
     requestPrincipalId: pending.actorId,
+    isProjectAdmin: Boolean(isProjectAdmin),
   });
   if (!auth.allowed) {
     return { ok: false, error: auth.message, blocked: auth.reason, applied: false };
@@ -122,6 +123,9 @@ export async function withdrawPendingRequest(
     applied: false,
   });
 
+  const reason = auth.reason === "project-admin"
+    ? "A project admin withdrew an orphaned held request (no requester). The change was not applied."
+    : "The requester withdrew their held request. The change was not applied.";
   const entry = buildLogEntry({
     ts: new Date(now).toISOString(),
     actorId: actor.id,
@@ -131,7 +135,7 @@ export async function withdrawPendingRequest(
     change: pending.change,
     verdict: VERDICT.WITHDRAWN,
     rule: RULE.WITHDRAW,
-    reason: "The requester withdrew their held request. The change was not applied.",
+    reason,
     applied: false,
     pendingId: pending.id,
   });
