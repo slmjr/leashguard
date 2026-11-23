@@ -14,6 +14,7 @@ import ForgeReconciler, {
 } from "@forge/react";
 import { invoke } from "@forge/bridge";
 import { useProductContext } from "@forge/react";
+import { formatChange, formatTime } from "./format.js";
 
 const verdictAppearance = {
   allow: "success",
@@ -200,23 +201,6 @@ const App = () => {
   );
 };
 
-function formatTime(ts) {
-  if (!ts) return "—";
-  try {
-    return new Date(ts).toISOString().replace("T", " ").slice(0, 19) + " UTC";
-  } catch {
-    return String(ts);
-  }
-}
-
-function formatChange(change) {
-  if (!change) return "—";
-  const intended = change.intended || {};
-  const bits = Object.entries(intended)
-    .filter(([, value]) => value !== undefined && value !== "")
-    .map(([key, value]) => `${key}=${Array.isArray(value) ? value.join(",") : value}`);
-  return [change.type, ...bits].filter(Boolean).join(" · ") || "—";
-}
 
 ForgeReconciler.render(
   <React.StrictMode>

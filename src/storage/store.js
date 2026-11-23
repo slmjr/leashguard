@@ -1,10 +1,9 @@
 import { kvs } from "@forge/kvs";
 import { keys } from "./keys.js";
+import { USAGE_CAP, mergePendingList, prependCapped, summarizeUsage } from "./usage.js";
 import { normalizePolicy } from "../policy/defaults.js";
-import { DEFAULT_POLICY, HOUR_MS, DAY_MS } from "../policy/constants.js";
+import { DEFAULT_POLICY } from "../policy/constants.js";
 import { appendAndCap, filterLog } from "../policy/log.js";
-
-const USAGE_CAP = 400;
 
 export async function loadPolicy(projectKey) {
   if (!projectKey) return normalizePolicy(DEFAULT_POLICY);
@@ -41,30 +40,22 @@ export async function readLog({ projectKey, issueKey, limit }) {
 export async function loadUsage(projectKey, actorId, now) {
   const project = projectKey ? (await kvs.get(keys.projectUsage(projectKey))) || {} : {};
   const actor = actorId ? (await kvs.get(keys.actorUsage(actorId))) || {} : {};
-  const projectWrites = Array.isArray(project.writes) ? project.writes : [];
-  const actorWrites = Array.isArray(actor.writes) ? actor.writes : [];
-
-  const writesLastHour = projectWrites.filter((w) => now - Number(w.ts) <= HOUR_MS && now >= Number(w.ts)).length;
-
-  const dayStamp = utcDay(now);
-  const doneOrClosedToday = projectWrites.filter(
-    (w) => w.wasDoneOrClosed && utcDay(Number(w.ts)) === dayStamp
-  ).length;
-
-  const recentWritesByActor = actorWrites.filter((w) => Number.isFinite(Number(w.ts)));
-
-  return { writesLastHour, doneOrClosedToday, recentWritesByActor, projectWrites, actorWrites };
+  return summarizeUsage(project, actor, now);
 }
 
 export async function recordAppliedWrite({ projectKey, actorId, issueKey, changeType, wasDoneOrClosed, ts }) {
   if (projectKey) {
     const project = (await kvs.get(keys.projectUsage(projectKey))) || {};
-    const writes = [{ ts, issueKey, actorId, changeType, wasDoneOrClosed: Boolean(wasDoneOrClosed) }, ...(project.writes || [])].slice(0, USAGE_CAP);
+    const writes = prependCapped(
+      project.writes,
+      { ts, issueKey, actorId, changeType, wasDoneOrClosed: Boolean(wasDoneOrClosed) },
+      USAGE_CAP
+    );
     await kvs.set(keys.projectUsage(projectKey), { writes });
   }
   if (actorId) {
     const actor = (await kvs.get(keys.actorUsage(actorId))) || {};
-    const writes = [{ ts, issueKey, projectKey }, ...(actor.writes || [])].slice(0, USAGE_CAP);
+    const writes = prependCapped(actor.writes, { ts, issueKey, projectKey }, USAGE_CAP);
     await kvs.set(keys.actorUsage(actorId), { writes });
   }
 }
@@ -77,7 +68,7 @@ export async function loadPending(issueKey) {
 
 export async function savePending(issueKey, request) {
   const current = await loadPending(issueKey);
-  const next = [request, ...current.filter((item) => item.id !== request.id)].slice(0, 20);
+  const next = mergePendingList(current, request, 20);
   await kvs.set(keys.pending(issueKey), next);
   return request;
 }
@@ -88,9 +79,3 @@ export async function updatePending(issueKey, requestId, patch) {
   await kvs.set(keys.pending(issueKey), next);
   return next.find((item) => item.id === requestId) || null;
 }
-
-function utcDay(ts) {
-  return new Date(ts).toISOString().slice(0, 10);
-}
-
-export { DAY_MS };

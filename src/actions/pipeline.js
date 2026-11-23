@@ -2,15 +2,39 @@ import { evaluate } from "../policy/evaluate.js";
 import { buildLogEntry } from "../policy/log.js";
 import { VERDICT, ACTOR_TYPE } from "../policy/constants.js";
 import { isDoneOrClosedTransition } from "../policy/helpers.js";
-import { appendLog, loadPolicy, loadUsage, recordAppliedWrite, savePending } from "../storage/store.js";
-import { fetchIssue } from "../jira/client.js";
+import {
+  appendLog as defaultAppendLog,
+  loadPolicy as defaultLoadPolicy,
+  loadUsage as defaultLoadUsage,
+  recordAppliedWrite as defaultRecordAppliedWrite,
+  savePending as defaultSavePending,
+} from "../storage/store.js";
+import { fetchIssue as defaultFetchIssue } from "../jira/client.js";
 import { getActor, newId, resolveIssueRef, resolveProjectKey } from "./context.js";
+
+function withDefaults(deps = {}) {
+  return {
+    fetchIssue: deps.fetchIssue || defaultFetchIssue,
+    loadPolicy: deps.loadPolicy || defaultLoadPolicy,
+    loadUsage: deps.loadUsage || defaultLoadUsage,
+    savePending: deps.savePending || defaultSavePending,
+    appendLog: deps.appendLog || defaultAppendLog,
+    recordAppliedWrite: deps.recordAppliedWrite || defaultRecordAppliedWrite,
+    evaluate: deps.evaluate || evaluate,
+    now: deps.now,
+    newId: deps.newId || newId,
+  };
+}
 
 /**
  * Shared path for every guarded write: load issue + policy, evaluate in code,
  * log the decision, and only then apply the write on an allow verdict.
+ *
+ * Optional deps (fetchIssue, loadPolicy, loadUsage, savePending, appendLog,
+ * recordAppliedWrite, evaluate, now) are for unit tests. Production callers omit them.
  */
-export async function runGuardedWrite({ payload, context, changeType, intendedFrom, applyWrite, actorType = ACTOR_TYPE.AGENT }) {
+export async function runGuardedWrite({ payload, context, changeType, intendedFrom, applyWrite, actorType = ACTOR_TYPE.AGENT, deps }) {
+  const resolved = withDefaults(deps);
   const issueRef = resolveIssueRef(payload);
   if (!issueRef) {
     return fail("Provide an issue key (or run this from a Jira issue view).");
@@ -18,16 +42,16 @@ export async function runGuardedWrite({ payload, context, changeType, intendedFr
 
   let issue;
   try {
-    issue = await fetchIssue(issueRef);
+    issue = await resolved.fetchIssue(issueRef);
   } catch (error) {
     return fail(`Could not load issue ${issueRef}: ${error.message}`);
   }
 
   const projectKey = resolveProjectKey(payload, issue);
   const actor = getActor(context, { actorType });
-  const now = Date.now();
-  const policy = await loadPolicy(projectKey);
-  const usage = await loadUsage(projectKey, actor.id, now);
+  const now = Number.isFinite(resolved.now) ? resolved.now : Date.now();
+  const policy = await resolved.loadPolicy(projectKey);
+  const usage = await resolved.loadUsage(projectKey, actor.id, now);
   const intended = intendedFrom(payload, issue) || {};
   const change = {
     type: changeType,
@@ -37,11 +61,11 @@ export async function runGuardedWrite({ payload, context, changeType, intendedFr
     intended,
   };
 
-  const decision = evaluate({ policy, change, actor, usage, now });
-  const pendingId = decision.verdict === VERDICT.HOLD ? newId("pending") : null;
+  const decision = resolved.evaluate({ policy, change, actor, usage, now });
+  const pendingId = decision.verdict === VERDICT.HOLD ? resolved.newId("pending") : null;
 
   if (decision.verdict === VERDICT.HOLD) {
-    await savePending(issue.key, {
+    await resolved.savePending(issue.key, {
       id: pendingId,
       issueKey: issue.key,
       projectKey,
@@ -60,7 +84,7 @@ export async function runGuardedWrite({ payload, context, changeType, intendedFr
     try {
       writeResult = await applyWrite(issue, intended);
       applied = true;
-      await recordAppliedWrite({
+      await resolved.recordAppliedWrite({
         projectKey,
         actorId: actor.id,
         issueKey: issue.key,
@@ -81,7 +105,7 @@ export async function runGuardedWrite({ payload, context, changeType, intendedFr
         reason: decision.reason,
         applied: false,
       });
-      await appendLog(projectKey, entry, policy.logCap);
+      await resolved.appendLog(projectKey, entry, policy.logCap);
       return fail(`Policy allowed the change, but Jira did not apply it: ${error.message}`, {
         ...decision,
         issueKey: issue.key,
@@ -103,7 +127,7 @@ export async function runGuardedWrite({ payload, context, changeType, intendedFr
     applied,
     pendingId,
   });
-  await appendLog(projectKey, entry, policy.logCap);
+  await resolved.appendLog(projectKey, entry, policy.logCap);
 
   return {
     ok: decision.verdict !== "block",

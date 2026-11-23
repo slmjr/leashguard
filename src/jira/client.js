@@ -28,7 +28,7 @@ async function jira(path, init = {}) {
   return body;
 }
 
-function formatJiraError(body) {
+export function formatJiraError(body) {
   if (!body) return "";
   if (typeof body === "string") return body.slice(0, 300);
   if (body.errorMessages && body.errorMessages.length) return body.errorMessages.join("; ");
@@ -83,14 +83,19 @@ export async function fetchComments(issueIdOrKey) {
   }));
 }
 
-export async function transitionIssue(issueIdOrKey, toStatus) {
-  const available = await jira(route`/rest/api/3/issue/${issueIdOrKey}/transitions`);
-  const transitions = Array.isArray(available?.transitions) ? available.transitions : [];
+export function findTransition(transitions, toStatus) {
+  const list = Array.isArray(transitions) ? transitions : [];
   const target = String(toStatus || "").trim().toLowerCase();
-  const match = transitions.find((t) => {
+  return list.find((t) => {
     const name = String(t.to?.name || t.name || "").toLowerCase();
     return name === target || String(t.id) === String(toStatus);
   });
+}
+
+export async function transitionIssue(issueIdOrKey, toStatus) {
+  const available = await jira(route`/rest/api/3/issue/${issueIdOrKey}/transitions`);
+  const transitions = Array.isArray(available?.transitions) ? available.transitions : [];
+  const match = findTransition(transitions, toStatus);
   if (!match) {
     const names = transitions.map((t) => t.to?.name || t.name).filter(Boolean);
     throw new Error(`No transition to "${toStatus}" is available. Available: ${names.join(", ") || "none"}.`);
@@ -102,11 +107,15 @@ export async function transitionIssue(issueIdOrKey, toStatus) {
   return { transitionId: match.id, toStatus: match.to?.name || toStatus };
 }
 
-export async function assignIssue(issueIdOrKey, assigneeAccountId) {
+export function assigneePayload(assigneeAccountId) {
   const accountId = String(assigneeAccountId || "").trim();
-  const body = accountId === "" || accountId.toLowerCase() === "unassigned"
+  return accountId === "" || accountId.toLowerCase() === "unassigned"
     ? { accountId: null }
     : { accountId };
+}
+
+export async function assignIssue(issueIdOrKey, assigneeAccountId) {
+  const body = assigneePayload(assigneeAccountId);
   await jira(route`/rest/api/3/issue/${issueIdOrKey}/assignee`, {
     method: "PUT",
     body: JSON.stringify(body),
@@ -114,7 +123,7 @@ export async function assignIssue(issueIdOrKey, assigneeAccountId) {
   return { assignee: body.accountId };
 }
 
-export async function editIssueFields(issueIdOrKey, intended) {
+export function buildEditFields(intended) {
   const fields = {};
   if (intended.priority) {
     fields.priority = { name: String(intended.priority) };
@@ -131,6 +140,11 @@ export async function editIssueFields(issueIdOrKey, intended) {
   if (Object.keys(fields).length === 0) {
     throw new Error("No fields to edit. Provide priority, labels, and/or fixVersion.");
   }
+  return fields;
+}
+
+export async function editIssueFields(issueIdOrKey, intended) {
+  const fields = buildEditFields(intended);
   await jira(route`/rest/api/3/issue/${issueIdOrKey}`, {
     method: "PUT",
     body: JSON.stringify({ fields }),
@@ -138,7 +152,7 @@ export async function editIssueFields(issueIdOrKey, intended) {
   return { fields: Object.keys(fields) };
 }
 
-export async function addIssueComment(issueIdOrKey, commentText, mentionAccountId) {
+export function buildCommentDocument(commentText, mentionAccountId) {
   const content = [];
   if (mentionAccountId) {
     content.push({
@@ -148,13 +162,17 @@ export async function addIssueComment(issueIdOrKey, commentText, mentionAccountI
     content.push({ type: "text", text: " " });
   }
   content.push({ type: "text", text: String(commentText || "") });
-  const body = {
+  return {
     body: {
       type: "doc",
       version: 1,
       content: [{ type: "paragraph", content }],
     },
   };
+}
+
+export async function addIssueComment(issueIdOrKey, commentText, mentionAccountId) {
+  const body = buildCommentDocument(commentText, mentionAccountId);
   const result = await jira(route`/rest/api/3/issue/${issueIdOrKey}/comment`, {
     method: "POST",
     body: JSON.stringify(body),
@@ -162,7 +180,7 @@ export async function addIssueComment(issueIdOrKey, commentText, mentionAccountI
   return { commentId: result?.id };
 }
 
-function extractPlainText(adf) {
+export function extractPlainText(adf) {
   if (!adf) return "";
   if (typeof adf === "string") return adf;
   const bits = [];

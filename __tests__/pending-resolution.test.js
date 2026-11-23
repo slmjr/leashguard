@@ -164,3 +164,172 @@ describe("resolvePendingRequest self-approval still blocked", () => {
     assert.equal(deps.recordAppliedWrite.mock.callCount(), 1);
   });
 });
+
+describe("resolvePendingRequest additional cases", () => {
+  it("rejects a held change without applying the write", async () => {
+    const { state, applyWrite, deps } = memoryDeps();
+    const result = await resolvePendingRequest(
+      {
+        pending: heldRequest(),
+        issueKey: "LG-9",
+        projectKey: "LG",
+        actor: human(APPROVER),
+        approved: false,
+        isProjectAdmin: false,
+        now: Date.parse("2026-11-12T01:00:00.000Z"),
+      },
+      deps
+    );
+    assert.equal(result.ok, true);
+    assert.equal(result.approved, false);
+    assert.equal(result.applied, false);
+    assert.equal(state.pending[0].status, "rejected");
+    assert.equal(state.log[0].verdict, VERDICT.BLOCK);
+    assert.equal(state.log[0].rule, "human-rejection");
+    assert.equal(applyWrite.mock.callCount(), 0);
+    assert.equal(deps.recordAppliedWrite.mock.callCount(), 0);
+  });
+
+  it("rejects a non-admin, non-approver without changing the pending request", async () => {
+    const { state, applyWrite, deps } = memoryDeps();
+    const result = await resolvePendingRequest(
+      {
+        pending: heldRequest(),
+        issueKey: "LG-9",
+        projectKey: "LG",
+        actor: human("random-user"),
+        approved: true,
+        isProjectAdmin: false,
+      },
+      deps
+    );
+    assert.equal(result.ok, false);
+    assert.equal(result.blocked, "unauthorized");
+    assert.equal(state.pending[0].status, "pending");
+    assert.equal(state.log.length, 0);
+    assert.equal(applyWrite.mock.callCount(), 0);
+  });
+
+  it("throws when the request is no longer pending", async () => {
+    const { deps } = memoryDeps();
+    await assert.rejects(
+      () => resolvePendingRequest(
+        {
+          pending: heldRequest({ status: "approved" }),
+          issueKey: "LG-9",
+          projectKey: "LG",
+          actor: human(APPROVER),
+          approved: true,
+        },
+        deps
+      ),
+      /no longer pending/
+    );
+  });
+
+  it("throws when the actor is an agent or has no id", async () => {
+    const { deps } = memoryDeps();
+    await assert.rejects(
+      () => resolvePendingRequest(
+        {
+          pending: heldRequest(),
+          issueKey: "LG-9",
+          projectKey: "LG",
+          actor: { id: APPROVER, type: ACTOR_TYPE.AGENT },
+          approved: true,
+        },
+        deps
+      ),
+      /Only a human can approve/
+    );
+    await assert.rejects(
+      () => resolvePendingRequest(
+        {
+          pending: heldRequest(),
+          issueKey: "LG-9",
+          projectKey: "LG",
+          actor: { id: "unknown", type: ACTOR_TYPE.HUMAN },
+          approved: true,
+        },
+        deps
+      ),
+      /Only a human can approve/
+    );
+  });
+
+  it("leaves the request pending when applyWrite throws", async () => {
+    const { state, deps } = memoryDeps({
+      applyWrite: async () => {
+        throw new Error("transition gone");
+      },
+    });
+    await assert.rejects(
+      () => resolvePendingRequest(
+        {
+          pending: heldRequest(),
+          issueKey: "LG-9",
+          projectKey: "LG",
+          actor: human(APPROVER),
+          approved: true,
+        },
+        deps
+      ),
+      /transition gone/
+    );
+    assert.equal(state.pending[0].status, "pending");
+    assert.equal(deps.recordAppliedWrite.mock.callCount(), 0);
+  });
+
+  it("lets a project admin approve when no approver is configured", async () => {
+    const { state, deps } = memoryDeps();
+    state.policy.approverAccountId = "";
+    const result = await resolvePendingRequest(
+      {
+        pending: heldRequest(),
+        issueKey: "LG-9",
+        projectKey: "LG",
+        actor: human(ADMIN),
+        approved: true,
+        isProjectAdmin: true,
+      },
+      deps
+    );
+    assert.equal(result.ok, true);
+    assert.equal(result.applied, true);
+    assert.equal(state.pending[0].status, "approved");
+  });
+});
+
+describe("withdrawPendingRequest additional cases", () => {
+  it("throws when the request is no longer pending", async () => {
+    const { deps } = memoryDeps();
+    await assert.rejects(
+      () => withdrawPendingRequest(
+        {
+          pending: heldRequest({ status: "withdrawn" }),
+          issueKey: "LG-9",
+          projectKey: "LG",
+          actor: human(PRINCIPAL),
+        },
+        deps
+      ),
+      /no longer pending/
+    );
+  });
+
+  it("throws when the actor is not a human with a real id", async () => {
+    const { deps } = memoryDeps();
+    await assert.rejects(
+      () => withdrawPendingRequest(
+        {
+          pending: heldRequest(),
+          issueKey: "LG-9",
+          projectKey: "LG",
+          actor: { id: PRINCIPAL, type: ACTOR_TYPE.AGENT },
+        },
+        deps
+      ),
+      /Only a human can withdraw/
+    );
+  });
+});

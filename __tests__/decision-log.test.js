@@ -69,3 +69,62 @@ describe("filterLog", () => {
     assert.equal(result.length, 100);
   });
 });
+
+describe("buildLogEntry defaults and compact intended", () => {
+  it("fills defaults and drops empty intended values", () => {
+    const entry = buildLogEntry({});
+    assert.equal(entry.actorId, "");
+    assert.equal(entry.issueKey, "");
+    assert.equal(entry.verdict, VERDICT.ALLOW);
+    assert.equal(entry.applied, false);
+    assert.equal(entry.pendingId, null);
+    assert.deepEqual(entry.change, { type: "", intended: {} });
+    assert.ok(entry.ts);
+  });
+
+  it("truncates long strings, keeps primitives, and maps short arrays", () => {
+    const entry = buildLogEntry({
+      change: {
+        type: CHANGE_TYPE.EDIT_FIELDS,
+        intended: {
+          comment: "x".repeat(250),
+          count: 3,
+          flag: true,
+          labels: ["a", "b"],
+          empty: "",
+          skip: null,
+          nested: { ignored: true },
+        },
+      },
+    });
+    assert.equal(entry.change.intended.comment.length, 200);
+    assert.equal(entry.change.intended.comment.endsWith("..."), true);
+    assert.equal(entry.change.intended.count, 3);
+    assert.equal(entry.change.intended.flag, true);
+    assert.deepEqual(entry.change.intended.labels, ["a", "b"]);
+    assert.equal("empty" in entry.change.intended, false);
+    assert.equal("nested" in entry.change.intended, false);
+  });
+});
+
+describe("filterLog and appendAndCap edge cases", () => {
+  it("defaults the limit and treats a non-array log as empty", () => {
+    assert.deepEqual(filterLog(null, {}), []);
+    const entries = Array.from({ length: 30 }, (_, i) => ({ ts: String(i) }));
+    assert.equal(filterLog(entries, { limit: "nope" }).length, 20);
+    assert.equal(filterLog(entries, { limit: 0 }).length, 20);
+    assert.equal(filterLog(entries, { limit: -2 }).length, 20);
+    assert.equal(filterLog(entries, {}).length, 20);
+  });
+
+  it("keeps at least the newest entry even when the size budget is tiny", () => {
+    const next = appendAndCap([], { ts: "new", reason: "r".repeat(100) }, { cap: 500, budgetBytes: 10 });
+    assert.equal(next.length, 1);
+    assert.equal(next[0].ts, "new");
+  });
+
+  it("treats a non-array existing log as empty and never uses a cap below 1", () => {
+    const next = appendAndCap(null, { ts: "new" }, { cap: 0 });
+    assert.deepEqual(next, [{ ts: "new" }]);
+  });
+});

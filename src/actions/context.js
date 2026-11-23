@@ -29,10 +29,12 @@ export function resolveProjectKey(payload, issue) {
 
 export function parseChangeDetails(raw) {
   if (raw == null || raw === "") return {};
-  if (typeof raw === "object") return raw;
+  if (typeof raw === "object") {
+    return Array.isArray(raw) ? {} : raw;
+  }
   try {
     const parsed = JSON.parse(String(raw));
-    return parsed && typeof parsed === "object" ? parsed : {};
+    return parsed && typeof parsed === "object" && !Array.isArray(parsed) ? parsed : {};
   } catch {
     return {};
   }

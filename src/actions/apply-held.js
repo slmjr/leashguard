@@ -6,23 +6,51 @@ import {
   withdrawPendingRequest as withdrawPendingRequestCore,
 } from "./pending-resolution.js";
 
-export async function applyWriteForChange(issueKey, change) {
+/**
+ * Validate a held change and describe the Jira write it requires.
+ * Throws on a missing field or unsupported type. Does not call Jira.
+ */
+export function planHeldWrite(change) {
   const type = change?.type;
   const intended = change?.intended || {};
   if (type === CHANGE_TYPE.TRANSITION) {
     if (!intended.toStatus) throw new Error("The held change is missing toStatus.");
-    return transitionIssue(issueKey, intended.toStatus);
+    return { type, intended };
   }
   if (type === CHANGE_TYPE.ASSIGN) {
     if (!intended.assignee) throw new Error("The held change is missing an assignee.");
-    return assignIssue(issueKey, intended.assignee);
+    return { type, intended };
   }
   if (type === CHANGE_TYPE.EDIT_FIELDS) {
-    return editIssueFields(issueKey, intended);
+    return { type, intended };
   }
   if (type === CHANGE_TYPE.COMMENT) {
     if (!intended.comment) throw new Error("The held change is missing comment text.");
-    return addIssueComment(issueKey, intended.comment);
+    return { type, intended };
+  }
+  throw new Error(`Unsupported held change type: ${type || "unknown"}.`);
+}
+
+const defaultClients = {
+  transitionIssue,
+  assignIssue,
+  editIssueFields,
+  addIssueComment,
+};
+
+export async function applyWriteForChange(issueKey, change, clients = defaultClients) {
+  const { type, intended } = planHeldWrite(change);
+  if (type === CHANGE_TYPE.TRANSITION) {
+    return clients.transitionIssue(issueKey, intended.toStatus);
+  }
+  if (type === CHANGE_TYPE.ASSIGN) {
+    return clients.assignIssue(issueKey, intended.assignee);
+  }
+  if (type === CHANGE_TYPE.EDIT_FIELDS) {
+    return clients.editIssueFields(issueKey, intended);
+  }
+  if (type === CHANGE_TYPE.COMMENT) {
+    return clients.addIssueComment(issueKey, intended.comment);
   }
   throw new Error(`Unsupported held change type: ${type || "unknown"}.`);
 }

@@ -15,6 +15,7 @@ import ForgeReconciler, {
 } from "@forge/react";
 import { invoke } from "@forge/bridge";
 import { useProductContext } from "@forge/react";
+import { formToPolicy, policyToForm } from "./format.js";
 
 const emptyForm = {
   freeze: false,
@@ -191,36 +192,6 @@ const App = () => {
   );
 };
 
-function policyToForm(policy) {
-  return {
-    freeze: Boolean(policy?.freeze),
-    rateCapPerHour: String(policy?.rateCapPerHour ?? 20),
-    dailyDoneCap: String(policy?.dailyDoneCap ?? 10),
-    protectedPriorities: (policy?.protectedPriorities || []).join(", "),
-    protectedLabels: (policy?.protectedLabels || []).join(", "),
-    bulkIssueLimit: String(policy?.bulkIssueLimit ?? 5),
-    bulkWindowMinutes: String(policy?.bulkWindowMinutes ?? 5),
-    approverAccountId: policy?.approverAccountId || "",
-  };
-}
-
-function formToPolicy(form) {
-  const list = (value) =>
-    String(value || "")
-      .split(",")
-      .map((item) => item.trim())
-      .filter(Boolean);
-  return {
-    freeze: Boolean(form.freeze),
-    rateCapPerHour: Number(form.rateCapPerHour),
-    dailyDoneCap: Number(form.dailyDoneCap),
-    protectedPriorities: list(form.protectedPriorities),
-    protectedLabels: list(form.protectedLabels),
-    bulkIssueLimit: Number(form.bulkIssueLimit),
-    bulkWindowMinutes: Number(form.bulkWindowMinutes),
-    approverAccountId: String(form.approverAccountId || "").trim(),
-  };
-}
 
 ForgeReconciler.render(
   <React.StrictMode>
