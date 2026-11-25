@@ -1,6 +1,6 @@
 # Test notes (2026-11-24, Asia/Tokyo)
 
-Local-only coverage and follow-up fixes ahead of the Dec 8 product pass and kill check. No deploy, install, or Marketplace action.
+Local coverage and follow-up fixes. No deploy or install in this change.
 
 ## Coverage
 
@@ -40,4 +40,4 @@ Until then, the existing behavior is: if `applyWrite` itself throws, the request
 - **Self-approval is skipped when the pending request has no `actorId`.** A project admin can still approve or reject an orphan, which is the intended escape hatch; they can also withdraw it now.
 - **`fetchCommentsAction` returns the raw issue ref as `issueKey`**, not a canonical key from `fetchIssue`.
 - **`compactIntended` silently drops nested objects** in a decision-log entry (arrays and primitives are kept).
-- **No second admin + empty approver** is enforced correctly (the requester cannot self-approve), but it is still an operational gap for a single-admin demo site. Already noted in `DEVIATIONS.md` (S8/S10 skipped).
+- **No second admin + empty approver** is enforced correctly (the requester cannot self-approve), but it is still an operational gap for a single-admin demo site. Optional approver-mention and second-admin approve demo beats can be skipped in that case.

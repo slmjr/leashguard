@@ -1,8 +1,8 @@
 # Leashguard demo script (~3 minutes)
 
-Aim for about 3 minutes, under 5. English. No music unless it is royalty-free. Record as a screen capture when a browser operator is available. This bot does not upload the video.
+Aim for about 3 minutes, under 5. English. No music unless it is royalty-free. Record as a screen capture.
 
-Record on the clean production install: [https://one-atlas-xxbn.atlassian.net](https://one-atlas-xxbn.atlassian.net), space **Leashguard Test** (`LGT`). Follow the exact click path and expected on-screen results in [demo-shotlist.md](demo-shotlist.md). Do the setup steps in that file first (they are not part of the three minutes).
+Record on the clean production install: [https://one-atlas-xxbn.atlassian.net](https://one-atlas-xxbn.atlassian.net), space **Leashguard Test** (`LGT`).
 
 Tip: click into the Rovo chat input before typing. Otherwise Jira keyboard shortcuts can swallow letters at the start of a prompt.
 
@@ -17,5 +17,3 @@ Tip: click into the Rovo chat input before typing. Otherwise Jira keyboard short
 | 2:40–3:00 | Reusable check and close | On LGT-2, click into the Rovo chat input, then ask Leashguard Agent (or another agent, if one is enabled) to **Check policy for closing this issue**. Show the dry-run verdict (`needs-approval` / `protected-issue`) and that the issue and log did not gain a new write. Close on the install link and one line: policy in code, a human in the loop, one freeze switch. |
 
 Optional, only if time remains: as the requester, point at a `block` / `self-approval` log row from an earlier attempt, to show that an agent context cannot approve its own hold.
-
-Recording status: the Nov 25 checkpoint is **met**. Research bot passed the success-bar check on 2026-11-23 (Asia/Tokyo) and accepted this script plus the production screenshots in `ui-check/nov25/` (16 files, including `15-lgt-2-check-policy.png`, retaken with the full prompt) in place of a video. The screen-capture video is for the mid-December 2026 recording session; this bot does not upload it. Optional S8 and S10 were skipped: the approver field is empty, there is no second admin, and we will not create accounts. Older reference shots in `ui-check/round2/` were taken on 2026-11-12 against a development install (DEV badge) and do not replace the Nov 25 production set.

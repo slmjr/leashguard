@@ -1,5 +1,7 @@
 # Leashguard
 
+**[Privacy policy](PRIVACY.md)**
+
 Leashguard lets a Rovo agent work in Jira without handing it the keys. Every write the agent makes goes through a policy check that is enforced in code, not in the prompt. Some writes are allowed, some are held for a human to approve, and some are blocked. Each decision is logged, and a team lead can freeze all agent writes from the space settings page.
 
 This is a Codegeist 2026 Forge app (Apps for Software Teams, Best Agents bonus). Brand and vendor name: **Leashguard**. The agent is **Leashguard Agent**.
@@ -33,4 +35,8 @@ forge install -s <site>.atlassian.net -p Jira -e development --non-interactive -
 
 Do not use Forge LLM or Containers. Stay inside the free monthly allowance. Do not deploy to production unless that deploy has been reviewed first.
 
-Judge setup, including the production Sharing install link: [docs/JUDGE_SETUP.md](docs/JUDGE_SETUP.md). Timed demo walkthrough: [docs/DEMO_SCRIPT.md](docs/DEMO_SCRIPT.md). Operator shot list for capturing screenshots on the clean demo site: [docs/demo-shotlist.md](docs/demo-shotlist.md).
+Judge setup, including the production Sharing install link: [docs/JUDGE_SETUP.md](docs/JUDGE_SETUP.md). Timed demo walkthrough: [docs/DEMO_SCRIPT.md](docs/DEMO_SCRIPT.md).
+
+## Support
+
+Questions, issues, and privacy requests: [GitHub Issues](https://github.com/slmjr/leashguard/issues).
