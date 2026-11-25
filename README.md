@@ -1,41 +1,42 @@
-# Leashguard: Privacy Policy
+# Leashguard
 
-_Last updated: November 2026_
+**[Privacy policy](PRIVACY.md)**
 
-Leashguard is a Forge app for Jira. It checks changes that Rovo agents try to make in Jira against a policy set by project admins: each change is allowed, held for approval, or blocked. Every decision is recorded in a log.
+Leashguard lets a Rovo agent work in Jira without handing it the keys. Every write the agent makes goes through a policy check that is enforced in code, not in the prompt. Some writes are allowed, some are held for a human to approve, and some are blocked. Each decision is logged, and a team lead can freeze all agent writes from the space settings page.
 
-## What Leashguard stores
+This is a Codegeist 2026 Forge app (Apps for Software Teams, Best Agents bonus). Brand and vendor name: **Leashguard**. The agent is **Leashguard Agent**.
 
-Leashguard stores data only in Atlassian Forge storage (Forge Key-Value Store). That storage is hosted by Atlassian and kept separately for each site where the app is installed. It stores:
+## What it does
 
-- **Policy settings** for each Jira project: the freeze switch, rate limits, protected priorities and labels, the bulk-change guard, and an optional approver account ID.
-- **A decision log** for each project, with a record for each checked change. A record holds the time, the Atlassian account ID of the requester or approver, the issue key, the type of change, a short summary of the change (any text is cut off at 200 characters), the verdict, and the rule that applied. The log keeps at most 500 entries per project, and the oldest entries are dropped first.
-- **Pending approvals** for each issue, until they are approved, rejected or withdrawn.
-- **Usage counters** that enforce the rate limits, for each project and each Atlassian account ID.
+- **Leashguard Agent** triages and updates Jira issues using only guarded actions.
+- **Guarded writes** (`guarded-transition`, `guarded-assign`, `guarded-edit-fields`, `guarded-comment`) call `policy.evaluate()` before any Jira change.
+- **Reusable actions** other agents can call: `check-policy` (dry run, no write), `request-approval`, `get-decision-log`.
+- **Issue panel** named Leashguard shows that issue's decision log and pending approvals. Open it from the **View app actions** button under the issue title (not a top-right Apps grid, and not the + or ••• menus). After you add it once, the panel sits above Activity. Only a human can resolve a hold. Approve applies the held change. Approve and Reject work only for the configured approver, or for a project admin who is not that request's context principal; a self-approval attempt is blocked and logged. The requester (the held request's context principal) cannot Approve or Reject their own request; they can only **Withdraw** it. Withdraw is logged as `withdrawn` and never applies the change.
+- **Space settings** page (Project settings → Apps → **Leashguard**) lets a project admin edit the policy, flip **Freeze agent writes**, set an approver accountId, and see a policy-change log. Daily caps use UTC days.
 
-## What Leashguard does not do
+Default rules (all configurable per project):
 
-- It does not send data outside Atlassian. The app makes no external network calls and has no egress permissions.
-- It does not use any third-party analytics, tracking, advertising or AI services of its own.
-- It does not store names, email addresses, passwords or API tokens, only Atlassian account IDs.
-- It does not sell or share data.
+1. Freeze blocks every guarded write.
+2. Rate cap: at most 20 agent writes per project per rolling hour, otherwise block.
+3. Daily cap: at most 10 agent transitions to Done or Closed per UTC day (00:00–24:00 Coordinated Universal Time, not the site's local timezone), otherwise needs approval.
+4. Issues with priority Highest, or labels `prod` / `security`, need approval for any change except a comment.
+5. More than 5 different issues written by the same actor within 5 minutes needs approval.
+6. Closing an issue that still has open subtasks is blocked.
+7. Anything else is allowed and logged.
 
-## Permissions
+## Development
 
-Leashguard asks only for the Jira scopes it needs: to read issues, write the changes it guards, use app storage, and let Rovo call its actions. The current scope list is shown on the install screen.
+```bash
+npm test
+forge lint -e development
+forge deploy -e development
+forge install -s <site>.atlassian.net -p Jira -e development --non-interactive --confirm-scopes
+```
 
-## Retention and deletion
+Do not use Forge LLM or Containers. Stay inside the free monthly allowance. Do not deploy to production unless that deploy has been reviewed first.
 
-Data stays in the site's Forge storage while the app is installed. When the app is uninstalled, Atlassian deletes the app's stored data under its standard Forge data-retention rules. A site admin can also clear a project's data by uninstalling the app.
+Judge setup, including the production Sharing install link: [docs/JUDGE_SETUP.md](docs/JUDGE_SETUP.md). Timed demo walkthrough: [docs/DEMO_SCRIPT.md](docs/DEMO_SCRIPT.md).
 
-## Data residency
+## Support
 
-Storage location follows Atlassian's Forge data-residency rules for the installing site.
-
-## Contact
-
-For questions or requests, please open an issue on the Leashguard project page.
-
-## Changes
-
-If this policy changes, we'll update the date at the top of this page.
+Questions, issues, and privacy requests: [GitHub Issues](https://github.com/slmjr/leashguard/issues).
