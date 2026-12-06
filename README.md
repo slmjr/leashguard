@@ -1,10 +1,18 @@
 # Leashguard
 
-**[Privacy policy](PRIVACY.md)**
+**[Devpost entry](https://devpost.com/software/leashguard)** · **[Demo video](https://youtu.be/aLr1ZdSb128)** · **[Install and judge setup](docs/JUDGE_SETUP.md)** · **[Privacy policy](PRIVACY.md)**
 
 Leashguard lets a Rovo agent work in Jira without handing it the keys. Every write the agent makes goes through a policy check that is enforced in code, not in the prompt. Some writes are allowed, some are held for a human to approve, and some are blocked. Each decision is logged, and a team lead can freeze all agent writes from the space settings page.
 
 This is a Codegeist 2026 Forge app (Apps for Software Teams, Best Agents bonus). Brand and vendor name: **Leashguard**. The agent is **Leashguard Agent**.
+
+![Leashguard holds a change to a Highest-priority issue for approval](docs/images/held-for-approval.png)
+
+*From the demo: a change to a Highest-priority issue is held for human approval instead of being applied. Taken from the recorded demo of the installed app.*
+
+![Leashguard policy settings with a freeze switch and caps](docs/images/policy-settings.png)
+
+*The policy page in project settings: freeze switch, rate and daily caps, protected priorities and labels.*
 
 ## What it does
 
@@ -36,6 +44,10 @@ forge install -s <site>.atlassian.net -p Jira -e development --non-interactive -
 Do not use Forge LLM or Containers. Stay inside the free monthly allowance. Do not deploy to production unless that deploy has been reviewed first.
 
 Judge setup, including the production Sharing install link: [docs/JUDGE_SETUP.md](docs/JUDGE_SETUP.md). Timed demo walkthrough: [docs/DEMO_SCRIPT.md](docs/DEMO_SCRIPT.md).
+
+## How it was built
+
+Built by one developer in Japan, working with AI coding assistants (OpenAI Codex and Grok Bot agents) for the Codegeist 2026 hackathon. The policy engine is plain JavaScript with a unit-test suite (`npm test`), and runs on Atlassian Forge with no external network calls. The assistants wrote most of the code; the scope, rules and review are mine.
 
 ## Support
 
